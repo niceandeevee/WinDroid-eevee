@@ -1049,19 +1049,30 @@ On the phone of section 13.21, with that change, the whole area of Start was `#6
 **What the log said** [observed]: a Mali-G57 MC2 with Vulkan 1.3.219 and driver 0x9801000, which is r38p1. Start itself clears to that green and then draws textures over it,
 one triangle list after another, blended. No draw was refused, and none left a trace.
 
-**The cause** [inferred]: the strides of the vertex buffers. We gave them with `vkCmdBindVertexBuffers2`, as a dynamic state. An engineer of Arm says in Arm's forum that this is "broken on
-r36p0 up-to-and-including r39 (except for r38p2)", that in r40 and r41 a stride also changes earlier draws, and that one is to avoid it until r42
-(community.arm.com, "VK_EXT_extended_dynamic_state: bindVertexBuffers2EXT doesn't work correctly"). With strides of nought every triangle is a point.
-So with an Arm driver before r42 the strides are part of the pipeline (`g_fixed_strides`), and `vkCmdBindVertexBuffers` binds the buffers.
+**First attempt: the strides** [observed: not enough]. We gave the strides of vertex buffers with `vkCmdBindVertexBuffers2`, as a dynamic state. An engineer of Arm says in Arm's forum that
+this is "broken on r36p0 up-to-and-including r39 (except for r38p2)", that in r40 and r41 a stride also changes earlier draws, and that one is to avoid it until r42
+(community.arm.com, "VK_EXT_extended_dynamic_state: bindVertexBuffers2EXT doesn't work correctly"). A stand-in for such a driver gives the phone's `ff6afb92` on a PC [measured]. But with
+the strides in the pipelines the phone's Start was still of that one colour [observed, log].
 
-[measured, PC] A stand-in for the driver that drops these strides gives `ff6afb92` all over with the code from before, the colour in the phone's log; with the fixed strides the picture is
-byte for byte that of a driver without the fault. 8 cases of the rig give the same pictures either way, and the validation layer has nothing to say.
-`POCKETNT_GPU_WITHOUT=strides` takes this path on any GPU. **Not tested:** the phone.
+**What others avoid on Arm's drivers** [read from their code]: ANGLE uses none of the dynamic states of Vulkan 1.3 before r44.1 (`isARMExtendedDynamicStateBuggy`), which are culling, the front
+face, the depth and stencil tests and the number of viewports, and no `vkCmdBeginRendering` on any of Arm's drivers. Dawn does without `vkCmdBeginRendering` on the Mali-G68, a chip of the
+same kind. We used all of them for every draw. Which one it is on this phone is not known.
+
+**Two ways around them**: with `g_fixed` the strides and those states are part of the pipeline, and only the dynamic states of Vulkan 1.0 are left; with `g_passes` there are a render pass and a
+framebuffer. `POCKETNT_GPU_WITHOUT=newstates,newpasses` takes them on any GPU.
+
+**The trial** (`trial()`): with a driver of Arm, pntgpu first draws two squares of a texture, blended and enlarged by the constants as Start's tiles are, through the code that programs use, and
+reads them back. It tries both ways around, one, the other, and none, in this order, and keeps the first that gives the right colours. The log has all four results. If none is right, it ends
+with "it needs right pictures", and WARP draws. A later pntgpu of the session stops at the first right one.
+
+[measured, PC, Mesa's software Vulkan, sanitizers, with memory shared and copied] With stand-ins for a driver that loses strides, culls everything with the dynamic state, or draws nothing within
+`vkCmdBeginRendering`, singly and together, the trial finds exactly the faulty ways wrong, and the picture afterwards is byte for byte that of a driver without a fault. 8 cases of the rig give the same
+pictures with both ways around as without; Vulkan's validation layer has nothing to say, its synchronization check included. The trial takes 0.1 to 0.7 s there. **Not tested:** the phone.
 
 The black screen with dwm on the same GPU (75a86c8) fits the same cause [guess]: its user saw it only with "Draw apps and DWM with the GPU" on.
 
 So that a log can tell: pntgpu looks at 24x24 points of each picture of 400x400 and more that is shown. If a drawn one has a single colour other than black, the log has the
-last 40 draws and clears before it, with sizes, formats, textures and the first constants, for three pictures. It also says which picture was the first with
+last 40 draws and clears before it, with sizes, formats, textures, the first constants and the first vertex, for three pictures. It also says which picture was the first with
 more than one colour, and always names the GPU, its Vulkan and its driver. After 120 pictures with more than one colour it looks no more.
 
 If the GPU lacks features and no picture has been right 8 seconds after the first such one, pntgpu ends with "it needs right pictures", and WARP draws for the rest of the session, as for a

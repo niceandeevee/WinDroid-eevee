@@ -50,6 +50,7 @@ NTSTATUS set_context(Thread& th, u64 context, u32 len);
 // address} where r11 points. Without r11: of the calling thread, which has left 32-bit code for a service.
 std::string callers(u32 r11);
 std::string callers();
+u32 stack();  // where that thread's 32-bit stack is, or 0
 // Where a thread keeps things for 32-bit code.
 namespace teb32 {
 constexpr u32 ExceptionList = 0x0, StackBase = 0x4, StackLimit = 0x8, Self = 0x18, ClientId = 0x20, ThreadLocalStoragePointer = 0x2C,

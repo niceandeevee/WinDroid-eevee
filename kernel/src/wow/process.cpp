@@ -274,6 +274,13 @@ std::string callers() {
     return place_of(*gp<u32>(kept + arm::Pc) & ~1u) + callers(*gp<u32>(kept + arm::R0 + 4 * 11));
 }
 
+u32 stack() {
+    auto& as = AddressSpace::get();
+    if (!t_self || !as.readable(t_self->teb + kTlsCpuReserved, 8)) return 0;
+    const u64 area = *gp<u64>(t_self->teb + kTlsCpuReserved);
+    return area && as.readable(area + kCpuContext + arm::Sp, 4) ? *gp<u32>(area + kCpuContext + arm::Sp) : 0;
+}
+
 NTSTATUS set_context(Thread& th, u64 in, u32 len) {
     if (len != arm::Size) return st::INFO_LENGTH_MISMATCH;
     const u32 what = *gp<u32>(in);

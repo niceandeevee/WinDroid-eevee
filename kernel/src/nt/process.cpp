@@ -584,8 +584,12 @@ NTSYS(NtRaiseException) {
     std::memcpy(&ctx, gp<void>(c.arg(1)), sizeof(ctx));
     bool first_chance = c.flag(2);
     if (!first_chance) {
-        logf("[exception] unhandled exception %08x at %llx, terminating", rec.ExceptionCode,
-             (unsigned long long)rec.ExceptionAddress);
+        const std::u16string& path = process().image_path;
+        logf("[exception] %s: unhandled exception %08x at%s, terminating", narrow(path.substr(path.rfind(u'\\') + 1)).c_str(), rec.ExceptionCode,
+             place_of(rec.ExceptionAddress).c_str());
+        if (rec.ExceptionCode == 0xC0000005 && rec.NumberParameters >= 2)
+            logf("[exception] it could not %s %llx; called from%s", rec.ExceptionInformation[0] == 1 ? "write" : rec.ExceptionInformation[0] == 8 ? "run" : "read",
+                 (unsigned long long)rec.ExceptionInformation[1], callers_at(ctx.X[30], ctx.X[29]).c_str());
         win32k::gpu_program_crashed();
         exit_process(rec.ExceptionCode);
     }
@@ -651,17 +655,14 @@ NTSYS(NtTerminateProcess) {
     else if (status == 0xC000004B && h == ~0ull) status = ends_with;
     if (status >= 0xC0000000u) {
         // A process that ends on an error: where it decided to.
-        u64 mask = AddressSpace::get().limit() - 1;
-        u64 fp = c.uc->uc_mcontext.regs[29];
-        std::string bt;
-        for (int k = 0; k < 16 && fp && AddressSpace::get().readable(fp, 16); ++k) {
-            char b[24];
-            std::snprintf(b, sizeof(b), " %llx", (unsigned long long)(*gp<u64>(fp + 8) & mask));
-            bt += b;
-            fp = *gp<u64>(fp);
-        }
+        const std::string from = callers_of(*c.uc, 16), from32 = wow::active() ? wow::callers() : std::string();
         const std::u16string& path = process().image_path;
-        logf("[process] %s: terminating with 0x%x from%s", narrow(path.substr(path.rfind(u'\\') + 1)).c_str(), status, bt.c_str());
+        logf("[process] %s: terminating with 0x%x from%s", narrow(path.substr(path.rfind(u'\\') + 1)).c_str(), status, from.c_str());
+        if (!from32.empty()) logf("[process] in 32-bit code, from%s", from32.c_str());
+        if (status == 0xC000027B) {
+            const std::string why = stowed_errors(from32.empty() ? c.uc->uc_mcontext.sp : wow::stack(), !from32.empty());
+            logf("[process] the errors behind it:%s", why.empty() ? " not found" : why.c_str());
+        }
     }
     if (h == 0) {
         // Ends every other thread; the caller goes on to run DLL detach and exit.

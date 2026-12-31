@@ -263,14 +263,48 @@ void log_exceptions() {
     for (const std::string& line : g_exceptions) logf("[exception] once more: %s", line.c_str());
 }
 
-std::string callers_of(const ucontext_t& uc) {
+std::string callers_at(u64 lr, u64 fp, int most) {
     auto& as = AddressSpace::get();
     const u64 mask = as.limit() - 1;  // without the signature of a return address
     std::string all;
     auto add = [&](u64 at) { all += place_of(at & mask); };
-    add(uc.uc_mcontext.regs[30]);
-    u64 fp = uc.uc_mcontext.regs[29];
-    for (int i = 0; i < 8 && fp && as.readable(fp, 16) && *gp<u64>(fp + 8); ++i, fp = *gp<u64>(fp)) add(*gp<u64>(fp + 8));
+    add(lr);
+    for (int i = 0; i < most && fp && as.readable(fp, 16) && *gp<u64>(fp + 8); ++i, fp = *gp<u64>(fp)) add(*gp<u64>(fp + 8));
+    return all;
+}
+
+std::string callers_of(const ucontext_t& uc, int most) { return callers_at(uc.uc_mcontext.regs[30], uc.uc_mcontext.regs[29], most); }
+
+std::string stowed_errors(u64 sp, bool narrow) {
+    auto& as = AddressSpace::get();
+    const u32 word = narrow ? 4 : 8;
+    const u64 mask = as.limit() - 1;
+    auto pointer = [&](u64 at) { return !as.readable(at, word) ? 0 : narrow ? u64(*gp<u32>(at)) : *gp<u64>(at) & mask; };
+    auto number = [&](u64 at) { return as.readable(at, 4) ? *gp<u32>(at) : 0; };
+    std::string all;
+    sp &= ~7ull;
+    for (u64 at = sp; at < sp + 0x10000 && as.readable(at, 4 * word + 16); at += 4) {
+        // An EXCEPTION_RECORD with this code and two parameters: a list of pointers, and how many
+        if (*gp<u32>(at) != 0xC000027B || number(at + 8 + 2 * word) != 2) continue;
+        const u64 list = pointer(at + (narrow ? 0x14 : 0x20));
+        const u64 count = pointer(at + (narrow ? 0x18 : 0x28));
+        if (!list || !count || count > 64) continue;
+        for (u64 i = 0; i < count && i < 4; ++i) {
+            // STOWED_EXCEPTION_INFORMATION_V1/V2: size, 'SE01' or 'SE02', the error, its form, then where it was and the calls, or a text
+            const u64 e = pointer(list + i * word);
+            if ((number(e + 4) & 0xFFFFFFFC) != 0x53453030) continue;
+            char b[24];
+            std::snprintf(b, sizeof b, "%s %08x", all.empty() ? "" : ";", number(e + 8));
+            all += b;
+            if ((number(e + 0xC) & 3) != 1) continue;
+            const u64 rest = e + 0x10 + word, calls = pointer(rest + 8);
+            const u32 size = number(rest), many = number(rest + 4);
+            if (size == word)
+                for (u32 k = 0; k < many && k < 12; ++k)
+                    if (const u64 from = pointer(calls + k * word)) all += (k ? "" : " from") + place_of(narrow ? from & ~1ull : from);
+        }
+        break;
+    }
     return all;
 }
 
