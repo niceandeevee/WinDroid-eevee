@@ -6,6 +6,7 @@ Versions before 0.7.3 were never published; they are listed so that the numbers 
 
 - **Start is drawn by the phone's GPU from the beginning**: before, that had to be turned on in Settings. Who has turned it off keeps it off. Without the
   GPU, "Auto" for the refresh rate now means 60 Hz, as Start hardly gets more pictures at 120 Hz then and other programs take more of the processor.
+- **An app that one builds oneself finds the image**: it looked for one in the release 0.8.0, which has none, and said that it was not found.
 - **The setup is shorter**: a downloaded image is checked while it is written and not read once more at the end.
 - **Calls and SMS** in Windows' own Phone and Messaging, through Android: Settings > System > *Use the phone in Windows*. Off at first, and not yet tried on a phone.
 - **Bluetooth** in Windows shows the devices that Android is paired with, and its switch opens Android's: Settings > System > *Show Bluetooth in Windows*. Off at

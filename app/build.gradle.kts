@@ -17,7 +17,8 @@ val appVersionCode = providers.gradleProperty("w10m.versionCode").map(String::to
 // keep it pinned to the previous tag for APK/kernel/overlay-only updates so users do not re-download unchanged images.
 val imageRepo = providers.gradleProperty("w10m.imageRepo").getOrElse("WindySha/WinDroid")
 val updateRepo = providers.gradleProperty("w10m.updateRepo").getOrElse(imageRepo)
-val imageTag = providers.gradleProperty("w10m.imageTag").getOrElse("v${appVersion.substringBefore('-')}")
+// Not the app's own version: 0.7.7 to 0.8.0 published no image of their own and use that of 0.7.6. Releases ask scripts/detect_image_update.sh.
+val imageTag = providers.gradleProperty("w10m.imageTag").getOrElse("v0.7.6")
 val imageAsset = providers.gradleProperty("w10m.imageAsset").getOrElse("windows.w10p")
 
 val compileSdkVer = providers.gradleProperty("w10m.compileSdk").map(String::toInt).getOrElse(36)
