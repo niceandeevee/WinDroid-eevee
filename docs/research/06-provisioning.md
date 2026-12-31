@@ -1,7 +1,5 @@
 # 06 First-boot provisioning (M7)
 
-**English** · [简体中文](06-provisioning.zh-CN.md)
-
 Scope: how Start, Settings, the built-in applications and the framework packages get registered on the first boot of 15254 ARM64,
 who starts these steps, and what they need; how it continues after an interruption; the number of processes. Principle: the
 databases are written only by Microsoft's own code; not a single row is written by hand, Microsoft's files are not changed, and no

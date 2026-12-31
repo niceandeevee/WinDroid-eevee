@@ -1,7 +1,5 @@
 # 00 Verified facts and environment
 
-**English** · [简体中文](00-facts.zh-CN.md)
-
 ## Goal
 WinDroid is an ordinary Android app (no root, no virtual machine, no CPU emulation for ARM64 code) that starts unmodified Windows
 10 Mobile ARM64 10.0.15254, gets to Start and runs the built-in UWP apps. For personal study and research only. The kernel layer

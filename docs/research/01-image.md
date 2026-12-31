@@ -1,7 +1,5 @@
 # 01 Assembling the C: drive and the registry from CBS packages
 
-**English** · [简体中文](01-image.zh-CN.md)
-
 Tool: `crates/w10m-image` (Rust, runs on the host). Input: `work/cabs`, `DeviceImaging/*FM.xml`; output: `work/rootfs/<profile>/`.
 Marks: [measured] checked against all the data by the tool or a script, or run on PocketNT in the virtual machine; [code] from the
 disassembly or the strings of the system's binaries; [inferred] no direct evidence.

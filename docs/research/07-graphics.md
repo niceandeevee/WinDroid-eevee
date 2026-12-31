@@ -1,7 +1,5 @@
 # 07 Graphics: from dwm.exe to the framebuffer
 
-**English** · [简体中文](07-graphics.zh-CN.md)
-
 Status (2026-12-26): M3 and M4 have passed. In a normal boot the unmodified shell (dwm.exe, MobileUI) and the first app, oobe.exe,
 are shown on the screen: the "Welcome" page of the first boot and, after touching "Next", the second page (section 12). On the
 debug drives (where oobe was skipped, section 13), Start, Settings, Storage and File Explorer can also be started by touch and

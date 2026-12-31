@@ -39,8 +39,9 @@ struct PhoneCall {
 };
 struct Arrived {
     char key[24] = {};
-    u32 first = 0, parts = 0, taken = 0;  // the ids that Windows acknowledges them by
+    u32 first = 0, parts = 0, taken = 0;  // the ids that Windows acknowledges them by, and how many it has
     svector<u8> frames;                   // MessageIn, `parts` times
+    svector<u8> had;                      // which of them, for two programs may acknowledge the same one
 };
 struct Sending { u32 token = 0; u64 to = 0, context = 0; };
 
@@ -288,6 +289,7 @@ void line_of_messages(std::istringstream& in) {
     Arrived m;
     std::snprintf(m.key, sizeof m.key, "%s", key.c_str());
     m.first = t.last_message + 1, m.parts = static_cast<u32>(parts.size());
+    m.had.resize(m.parts);
     t.last_message += m.parts;
     for (const MessageIn& p : parts) {
         const u8* b = reinterpret_cast<const u8*>(&p);
@@ -486,7 +488,9 @@ void message_taken(u32 id, bool well) {
             PN_INFO("[phone] Windows has not taken message %u", id);
             return;
         }
-        if (++m->taken < m->parts) return;
+        u8& had = m->had[id - m->first];
+        m->taken += !had, had = 1;
+        if (m->taken < m->parts) return;
         key = m->key;
         t.messages.erase(m);
     }

@@ -1,7 +1,5 @@
 # 11 Our own apps: Calculator+, Photos+, Notes+, Clock+, Camera+, Browser+, and the service that registers them
 
-**English** · [简体中文](11-apps.zh-CN.md)
-
 State (2026-12-27): all six apps and the service are in the image (from 0.7 on). `apps/build.py` makes the files; `apps/image.py`
 collects them in `work/build/w10m-apps` and writes the lists for the image tool.
 

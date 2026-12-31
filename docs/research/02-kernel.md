@@ -1,7 +1,5 @@
 # 02 PocketNT (26100) compared with 15254, and test runs of the kernel
 
-**English** · [简体中文](02-kernel.zh-CN.md)
-
 The code is in `kernel/` (copied from PocketNT's `kernel/`, `driver/` and `setup/`, then changed). Line numbers of original
 PocketNT files refer to `kernel/src/` of the PocketNT repository.
 Marks: [measured] it was run in a virtual machine; [static] derived from disassembly, PDB types or scans, not verified by running;

@@ -1,7 +1,5 @@
 # 09 Camera: the phone's cameras as video devices of Windows, and a camera app of our own
 
-**English** · [简体中文](09-camera.zh-CN.md)
-
 State (2026-12-27): Windows sees both cameras, front and back; MediaCapture, Media Foundation and the XAML preview all get
 pictures; our own app "Camera+" can preview, take photos, switch cameras and show the last photo.
 The privacy switches (those of Windows and that of Android) all work. All tests of the kernel pass (88). The kernel part has been

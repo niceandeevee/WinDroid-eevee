@@ -1,7 +1,5 @@
 # Toolkit: writing your own small apps for WinDroid
 
-**English** · [简体中文](README.zh-CN.md)
-
 An app = a folder `apps/<name>/` with `app.json`, `main.xaml` and `main.cpp` in it. Native ARM64, one process, no runtime library,
 only the WinRT interfaces that are public in the image's metadata (`Windows.WinMD`). No Windows SDK is needed; clang 22 and lld 22
 from Homebrew are used.

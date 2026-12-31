@@ -1,7 +1,5 @@
 # 10 Wi-Fi: letting Windows show and use Android's network
 
-**English** · [简体中文](10-wifi.zh-CN.md)
-
 State (2026-12-29):
 
 | Step | Content | State |

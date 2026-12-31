@@ -1,7 +1,5 @@
 # 03 Boot chain, Start and graphics composition
 
-**English** · [简体中文](03-shell.zh-CN.md)
-
 Scope: what has to run on 15254 ARM64, and in which order, from smss until Start appears and can launch SystemSettings; and how
 composition is done. Method: sections 1-10 are static analysis (import tables, strings, public PDBs, disassembly, the 875 decoded
 manifests); **section 11 is the M0 experiment, which really ran on the test virtual machine**. Where the experiment corrected

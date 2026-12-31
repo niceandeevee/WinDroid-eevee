@@ -1,7 +1,5 @@
 # WinDroid: design
 
-**English** · [简体中文](DESIGN.zh-CN.md)
-
 WinDroid starts unmodified Windows 10 Mobile ARM64 10.0.15254 inside an ordinary Android app (no root, no VM, no instruction
 translation of any kind for ARM64 code), gets to Start and runs the built-in apps. For personal study and research only.
 

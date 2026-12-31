@@ -67,7 +67,7 @@ Review the whole diff. Look for what goes wrong in use, above all:
   from other apps, texts that are not in `values`.
 - **Network services of the app:** who can reach them, and what they can then do.
 - **Rust and scripts:** panics on damaged input, paths that lead out of the folder, quoting.
-- **Docs:** `README`, `docs/DESIGN` and `docs/research` have a Chinese version; both change together.
+- **Docs:** `README`, `docs/DESIGN` and `docs/research` say what the code does; they change with it.
 
 Before you write a finding, prove it to yourself in the code: which input or sequence leads there, what then happens, and that no caller or
 check already prevents it. What you could not confirm is not a finding. Problems that were there before are not findings, unless the change

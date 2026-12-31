@@ -1,7 +1,5 @@
 # 05 Compressing the system files, and the Android app around them
 
-**English** · [简体中文](05-app-packaging.zh-CN.md)
-
 Code: `crates/w10m-pack` (packer, unpacking library, command line) and `app/` (the Kotlin app). The input is `work/rootfs/core`
 (see `01-image.md`).
 

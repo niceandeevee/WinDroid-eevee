@@ -10,8 +10,6 @@
 </p>
 
 <p align="center">
-  <b>English</b> ·
-  <a href="README.zh-CN.md">简体中文</a> ·
   <a href="docs/building.md">Build</a> ·
   <a href="KNOWN-ISSUES.md">Known issues</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -149,7 +147,7 @@ See [SECURITY.md](SECURITY.md).
 - [The Windows image](docs/windows-image.md): what is needed, and how the pack is made
 - [Architecture](docs/architecture.md): how the parts work together
 - [Known issues](KNOWN-ISSUES.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
-- [Design](docs/DESIGN.md) and [research notes](docs/research), in English and in Chinese (`*.zh-CN.md`)
+- [Design](docs/DESIGN.md) and [research notes](docs/research)
 
 ## Thanks
 

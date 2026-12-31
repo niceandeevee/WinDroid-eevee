@@ -1,7 +1,5 @@
 # 08 Messages and input: MinUser, CoreMessaging, MIT/RIM
 
-**English** · [简体中文](08-input.zh-CN.md)
-
 Status (2026-12-26): the message part of M2 has passed, and sihost is ready; touch has passed all the way from the app's protocol
 to a button of oobe (section 6, "Verification").
 
