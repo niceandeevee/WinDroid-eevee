@@ -1030,10 +1030,10 @@ Start uses only vertex and pixel shaders (section 13.13), so most of that is ref
   which this GPU lacks" (`unfit()` in `server.cpp`). The kernel does not count that as a loss: WARP draws for the rest of the session, and the log names the feature.
   Several viewports without a shader that chooses one are no use of them: the first counts.
 - **Data that several instances share** (a step rate other than 1) without `VK_EXT_vertex_attribute_divisor` or its KHR twin was drawn wrongly in silence. It is a missing feature now, too.
-- **Every program** gets the GPU on these terms since 2026-12-31 [decided by the user of that phone], if "Draw apps and DWM with the GPU" is on. One that does
-  use a missing feature loses its device and goes on with WARP in this session, and only that one (`refuse()` in `win32k/gpu.cpp`). The kernel keeps a list of them.
-  For dwm it is also written down in `$TMPDIR/pntgpu.nodwm`, until the app is updated: Windows starts again when dwm ends, and that is not to happen at every start.
-  Whether dwm and each app do go on after losing the device is not known.
+- **Other programs** still have to have all of Direct3D 11.0. When one is refused at its start, that is for the programs other than Start (`apps_unfit`); before,
+  "Draw apps and DWM with the GPU" took the GPU from Start, too. A test build of the same day (75a86c8) gave the GPU to every program on Start's terms. On the phone of
+  section 13.22 the screen then stayed black [reported by its user]; that dwm was drawn by that GPU is the likely reason [guess, no log]. It was taken back. It is to come
+  again, without dwm at first, when the cause of the green Start is known.
 
 **Tried** [measured, PC, pntgpu built for x86 with the address and undefined behaviour sanitizers, on Mesa's software Vulkan, driven through its ring]:
 14 block formats, 60x36 with 6 levels and a copy to an image of 30x18, unpacked here and by Mesa: the unpacked texels are within one level of 255 of Pillow's, or of the
@@ -1049,5 +1049,8 @@ The colour is nowhere in our source. **The cause is not known.** Checked without
 barriers (Vulkan's validation with synchronization, 10 cases of the rig; it does find a barrier that was taken out on purpose).
 
 So that a log can tell: pntgpu looks at 24x24 points of each picture of 400x400 and more that is shown. If a drawn one has a single colour other than black, the log has the
-last 40 draws and clears before it, with sizes, formats, textures and the first constants, for three pictures; then this stops. It also says which picture was the first with
-more than one colour, and always names the GPU, its Vulkan and its driver.
+last 40 draws and clears before it, with sizes, formats, textures and the first constants, for three pictures. It also says which picture was the first with
+more than one colour, and always names the GPU, its Vulkan and its driver. After 120 pictures with more than one colour it looks no more.
+
+If the GPU lacks features and 8 such pictures come in a row, over 3 seconds or more, pntgpu ends with "it needs right pictures", and WARP draws for the rest of the session, as for a
+missing feature. [measured on a PC with the real `gpu.cpp` and pntgpu; not on that phone] A GPU that has everything only gets the lines in the log.

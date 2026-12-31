@@ -87,7 +87,7 @@ void wake(volatile u32* at) { syscall(SYS_futex, at, FUTEX_WAKE, INT32_MAX, null
     } while (0)
 
 // The program has asked for something that this GPU lacks. The kernel knows these words (win32k/gpu.cpp): it does not count
-// this as a loss, and lets WARP draw this program for the rest of the session.
+// this as a loss, and lets WARP draw for the rest of the session.
 [[noreturn]] void unfit(const char* what) {
     char s[sizeof Header{}.why];
     snprintf(s, sizeof s, "it needs %s, which this GPU lacks", what);
@@ -555,6 +555,12 @@ struct Shader {
     dxbc::Stage stage;
     std::vector<std::unique_ptr<Variant>> variants;
     bool failed = false;
+    u32 named = 0;
+    u32 name() {  // for the log
+        if (!named)
+            for (u32 w : code) named = (named ^ w) * 16777619u;
+        return named;
+    }
 };
 struct InputLayout {
     std::vector<LayoutElement> elements;
@@ -708,30 +714,42 @@ void finish_query(const Finished& q) {
 
 constexpr u32 kLooks = 3;
 std::atomic<u32> g_looks{0};  // how many pictures of one colour the log has
+std::atomic<bool> g_watch{true};
 void look(const Look& k) {
+    static u32 seen = 0, right = 0, wrong = 0;
+    static timespec since;
     const u8* p = g_arenas[k.at.arena].map + k.at.offset;
     const u32 n = std::min(k.bytes, 8u);
     constexpr u32 kSteps = 24;
-    static u32 seen = 0;
     ++seen;
-    for (u32 y = 0; y < kSteps; ++y)
-        for (u32 x = 0; x < kSteps; ++x)
-            if (memcmp(p, p + u64(k.height - 1) * y / (kSteps - 1) * k.pitch + u64(k.width - 1) * x / (kSteps - 1) * k.bytes, n)) {
-                static bool said = false;
-                if (!std::exchange(said, true)) log("[gpu] picture %u, %ux%u, is the first with more than one colour (%u draws)", seen, k.width, k.height, k.draws);
-                return;
-            }
+    bool one = true;
+    for (u32 y = 0; one && y < kSteps; ++y)
+        for (u32 x = 0; one && x < kSteps; ++x)
+            one = !memcmp(p, p + u64(k.height - 1) * y / (kSteps - 1) * k.pitch + u64(k.width - 1) * x / (kSteps - 1) * k.bytes, n);
+    if (!one) {
+        if (!right) log("[gpu] picture %u, %ux%u, is the first with more than one colour (%u draws)", seen, k.width, k.height, k.draws);
+        wrong = 0;
+        if (++right >= 120) g_watch = false;  // this GPU draws: no more work with this
+        return;
+    }
     u64 colour = 0;
     memcpy(&colour, p, n);
     if (!(colour & 0xFFFFFF)) return;  // black: nothing yet
-    if (g_looks.fetch_add(1) >= kLooks) return;
-    log("[gpu] picture %u, %ux%u, has one colour, %0*llx, after %u draws and %u that could not be made", seen, k.width, k.height, int(n * 2),
-        static_cast<unsigned long long>(colour), k.draws, k.skipped);
-    for (size_t at = 0; at < k.how.size();) {
-        const size_t end = k.how.find('\n', at);
-        log("[gpu]   %s", k.how.substr(at, end - at).c_str());
-        at = end + 1;
+    timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (!wrong++) since = now;
+    if (g_looks < kLooks) {
+        log("[gpu] picture %u, %ux%u, has one colour, %0*llx, after %u draws and %u that could not be made", seen, k.width, k.height, int(n * 2),
+            static_cast<unsigned long long>(colour), k.draws, k.skipped);
+        for (size_t at = 0; at < k.how.size();) {
+            const size_t end = k.how.find('\n', at);
+            log("[gpu]   %s", k.how.substr(at, end - at).c_str());
+            at = end + 1;
+        }
+        ++g_looks;
     }
+    // Only a GPU that lacks something: elsewhere a program may well mean it.
+    if (!g_lacks.empty() && wrong >= 8 && now.tv_sec - since.tv_sec >= 3) die("it needs right pictures, and this GPU draws all of one colour");
 }
 
 void completion_thread() {
@@ -1825,8 +1843,9 @@ __attribute__((format(printf, 1, 2))) void tell(const char* f, ...) {
     g_story.push_back(t);
 }
 void tell_draw(bool made) {
-    if (g_looks >= kLooks || !g_ctx) return;
+    if (!g_watch || !g_ctx) return;
     ++(made ? g_drawn : g_skipped);
+    if (g_looks >= kLooks) return;
     auto& x = *g_ctx;
     char t[480];
     size_t n = 0;
@@ -1838,7 +1857,7 @@ void tell_draw(bool made) {
     auto *vs = g_shaders.get(x.stage[1].shader), *ps = g_shaders.get(x.stage[0].shader);
     add("%s to %u", made ? "draw" : "NO draw", v ? v->is.resource : 0);
     if (v && v->image) add(" (%ux%u f%u)", v->width, v->height, v->is.format);
-    add(" vs %x ps %x", vs ? u32(hash(vs->code.data(), vs->code.size() * 4)) : 0, ps ? u32(hash(ps->code.data(), ps->code.size() * 4)) : 0);
+    add(" vs %x ps %x", vs ? vs->name() : 0, ps ? ps->name() : 0);
     const float* w = x.viewports.v[0];
     add(" view %.0f,%.0f %.0fx%.0f", w[0], w[1], w[2], w[3]);
     if (auto* r = g_rasters.get(x.raster); r && r->is.scissor) add(" cut %d,%d %d,%d", x.scissors.r[0][0], x.scissors.r[0][1], x.scissors.r[0][2], x.scissors.r[0][3]);
@@ -1849,7 +1868,7 @@ void tell_draw(bool made) {
                 if (q.kind == dxbc::Kind::Constants) {
                     Buffer* b = g_buffers.get(x.stage[stage].constants[q.slot]);
                     const u32 at = b ? x.stage[stage].constants_at[q.slot] : 0;
-                    if (!b || at + 16 > b->size) {
+                    if (!b || !b->at.arena || at + 16 > b->size) {
                         add(" %cc%u none", stage ? 'v' : 'p', q.slot);
                         continue;
                     }
@@ -2149,7 +2168,7 @@ void present(const PresentCmd& c) {
     g_dirty = true;
     g_now->read_at.push_back(c.to);
     g_now->read_size.push_back(bytes);
-    if (g_looks < kLooks && c.width >= 400 && c.height >= 400) {  // the screen's, not a tile's
+    if (g_watch && c.width >= 400 && c.height >= 400) {  // the screen's, not a tile's
         Look k{c.to, c.pitch, c.width, c.height, im->format.bytes, g_drawn, g_skipped, {}};
         if (g_drawn + g_skipped)
             for (auto& t : g_story) k.how += t + "\n";
@@ -2633,7 +2652,7 @@ void run(const Command* c) {
         auto v = g_views[k.view];
         if (!v || !v->view) break;
         bool deep = c->op == Op::ClearDepth;
-        if (!deep && g_looks < kLooks) tell("clear %u (%ux%u f%u) %.3g %.3g %.3g %.3g", v->is.resource, v->width, v->height, v->is.format, k.f[0], k.f[1], k.f[2], k.f[3]);
+        if (!deep && g_watch && g_looks < kLooks) tell("clear %u (%ux%u f%u) %.3g %.3g %.3g %.3g", v->is.resource, v->width, v->height, v->is.format, k.f[0], k.f[1], k.f[2], k.f[3]);
         if (g_rec.rendering) {  // a target of the rendering that is on can be cleared there
             VkClearAttachment a{};
             bool here = deep && x.targets.depth == k.view;

@@ -5,8 +5,6 @@
 // process gets "device removed" from the driver, as on Windows after a driver's fault, and makes a new device. That one
 // has a new Vulkan process, or WARP after the second loss in a session. The first program that asks finds out whether
 // the GPU is fit at all: then WARP is named to all from the start (NtGdiDdDDIQueryAdapterInfo).
-//
-// A program that asks for something this GPU lacks goes on with WARP, and only that program.
 #include "gpu.hpp"
 
 #include <fcntl.h>
@@ -15,7 +13,6 @@
 #include <poll.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
-#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <unistd.h>
 
@@ -51,76 +48,18 @@ struct Session {  // for all programs
     std::atomic<bool> verified{false};
     std::atomic<bool> use_copy{false};
     char why[200] = {};  // unfit
-    char start_why[200] = {};             // why not Start, if it is among the refused
-    std::atomic<u64> refused[64] = {};    // the programs (me()) that have asked for what the GPU lacks; nought: no more follow
+    std::atomic<bool> apps_unfit{false};  // for all programs but Start, which may do without more
 };
 Session& session() { return shared_state<Session>(SLOT_GPU); }
 
-const std::u16string& path_of_me() {
-    static const std::u16string path = upcase(process().image_path);
-    return path;
-}
-u64 me() {
-    static const u64 hash = [] {
-        u64 h = 14695981039346656037u;
-        for (const char16_t c : path_of_me()) h = (h ^ c) * 1099511628211u;
-        return h ? h : 1;
-    }();
-    return hash;
-}
-bool is_dwm() { return path_of_me().ends_with(u"\\WINDOWS\\SYSTEM32\\DWM.EXE"); }
-
-// All of Windows starts again when dwm ends, and it is not known whether it can always go on without its device. So that this does not
-// happen at every start, it is written down that dwm has asked for something the GPU lacks, until the app is another one.
-std::string dwm_note() {
-    const char* dir = std::getenv("TMPDIR");
-    return std::string(dir ? dir : "/tmp") + "/pntgpu.nodwm";
-}
-bool dwm_was_refused() {
-    struct stat note, app;
-    if (::stat(dwm_note().c_str(), &note) || ::stat("/proc/self/exe", &app)) return false;
-    // When it was installed: the other times of the file are those in the package.
-    return std::pair(note.st_mtim.tv_sec, note.st_mtim.tv_nsec) >= std::pair(app.st_ctim.tv_sec, app.st_ctim.tv_nsec);
-}
-
-std::atomic<bool> g_refused{false};
-bool refused() {
-    if (g_refused) return true;
-    static const bool noted = is_dwm() && dwm_was_refused();
-    if (noted) {
-        static std::once_flag once;
-        std::call_once(once, [] { logf("[gpu] dwm.exe is drawn by WARP: it has needed something that this GPU lacks (%s)", dwm_note().c_str()); });
-        return true;
-    }
-    for (const auto& r : session().refused) {
-        const u64 v = r.load(std::memory_order_acquire);
-        if (v == me()) return g_refused = true;
-        if (!v) break;
-    }
-    return false;
-}
-
-// This program has asked for something the GPU lacks: from now on WARP draws it, in this session.
-void refuse(const std::string& why) {
-    if (g_refused.exchange(true)) return;
+// From now on WARP draws in this session. Not in Start if another program could not begin: that one has to have all of
+// Direct3D 11.0, and Start finds out for itself.
+void give_up(const std::string& why, bool at_start = false) {
     Session& s = session();
-    if (is_start()) std::snprintf(s.start_why, sizeof s.start_why, "%s", why.c_str());
-    for (auto& r : s.refused) {
-        u64 none = 0;
-        if (r.compare_exchange_strong(none, me()) || none == me()) break;
+    if (at_start && !is_start()) {
+        if (!s.unfit && !s.apps_unfit.exchange(true)) logf("[gpu] the phone's GPU does not draw apps in this session: %s", why.c_str());
+        return;
     }
-    const std::u16string& path = process().image_path;
-    logf("[gpu] %s is drawn by WARP from here on: %s", narrow(path.substr(path.rfind(u'\\') + 1)).c_str(), why.c_str());
-    if (!is_dwm()) return;
-    if (const int f = ::open(dwm_note().c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600); f >= 0) {
-        (void)!::write(f, why.data(), why.size());
-        ::close(f);
-    }
-}
-
-// From now on WARP draws in this session.
-void give_up(const std::string& why) {
-    Session& s = session();
     if (s.unfit) return;
     std::snprintf(s.why, sizeof s.why, "%s", why.c_str());
     if (!s.unfit.exchange(true)) logf("[gpu] the phone's GPU is not used any more in this session: %s", why.c_str());
@@ -147,7 +86,7 @@ struct Link {  // to one Vulkan process
         if (header->lost && !std::exchange(counted, true)) {
             const std::string why(header->why, strnlen(header->why, sizeof header->why));
             // The program has asked for something this GPU lacks (unfit() in driver/gpu/server.cpp): it would again.
-            if (why.starts_with("it needs ")) refuse(why);
+            if (why.starts_with("it needs ")) give_up(why);
             else logf("[gpu] the Vulkan process has ended: loss %u of this session", ++session().losses);
         }
         return !header->lost;
@@ -190,7 +129,7 @@ std::shared_ptr<Link> start(std::string& why) {
                                                 wow::active() ? wow::kZeroBits : 0)) &&
         socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv) == 0) {
         l->header = reinterpret_cast<Header*>(l->base);
-        l->header->exempt = 1;  // who does use what the GPU lacks is noticed then: refuse()
+        l->header->exempt = is_start();
         if (session().verified.load(std::memory_order_acquire)) {
             l->header->skip_self_test = 1;
             l->header->use_copy = session().use_copy.load(std::memory_order_acquire) ? 1 : 0;
@@ -230,7 +169,7 @@ NTSTATUS connect(Escape& e) {
     auto l = std::exchange(g_first, nullptr);
     std::string why;
     if (!l || !l->alive()) l = start(why);
-    if (!l) return give_up(why), st::UNSUCCESSFUL;
+    if (!l) return give_up(why, true), st::UNSUCCESSFUL;
     if (is_start()) {
         logf("[start] drawn by GPU %.*s", static_cast<int>(sizeof l->header->name), l->header->name);
     } else {
@@ -291,9 +230,9 @@ bool gpu_fit() {
     for (auto& [n, l] : g_links)
         if (l->alive()) first = false;
     if (g_first && !g_first->alive()) g_first = nullptr, first = true;
-    if (s.unfit || s.losses >= kLosses || refused()) return false;
+    if (s.unfit || s.losses >= kLosses || (s.apps_unfit && !is_start())) return false;
     std::string why;
-    if (first && !(g_first = start(why))) return give_up(why), false;
+    if (first && !(g_first = start(why))) return give_up(why, true), false;
     return true;
 }
 
@@ -311,7 +250,6 @@ void start_uses_warp(const char* why) {
     static std::string said;
     Session& s = session();
     std::string now = why       ? why
-                      : refused() ? s.start_why
                       : s.unfit ? s.why
                                 : "the GPU was lost " + std::to_string(s.losses) + " times in this session";
     std::lock_guard lk(mu);
@@ -324,9 +262,10 @@ static NTSTATUS unfit(Link& l, u32 lacks) {
     for (auto [bit, name] : {std::pair{LacksGeometry, "geometry shaders"}, {LacksStreamOut, "stream output"}, {LacksClips, "clip distances"},
                              {FailsForTest, "what POCKETNT_GPU_FAIL stands for"}})
         if (lacks & bit) what += (what.empty() ? "" : " and ") + std::string(name);
-    refuse("it needs " + what + ", which this GPU lacks");
+    const std::u16string& path = process().image_path;
+    give_up(narrow(path.substr(path.rfind(u'\\') + 1)) + " needs " + what + ", which this GPU lacks");
     std::lock_guard lk(g_mu);
-    l.counted = true;  // no loss: this program does without the GPU already
+    l.counted = true;  // no loss: the session has given up already
     l.header->lost = 1;
     return st::SUCCESS;
 }

@@ -116,7 +116,7 @@ version after 0.8.0; the app's setting "Draw Start with the GPU" is passed to th
 The virtual machine's GPU lacks three features (stream output, geometry shaders, clip distance) and strictly speaking does not
 reach Direct3D 11.0. Decision: let it through for StartHost.exe only, because none of the screens tried use them;
 if it ever does use one, creation fails, a log line is written and it falls back to WARP; it does not draw wrongly. Since the version after 0.8.0 the same holds
-for four more that phones lack, and for every program, not only Start (07-graphics.md section 13.21). Other programs
+for four more that phones lack (07-graphics.md section 13.21). Other programs
 must still have the full set of features.
 In the log, `[start] drawn by GPU <name>` or `[start] drawn by WARP, because …` says who draws Start. Until it had run on a real
 phone it stayed off by default: the VM lacks `VK_KHR_external_memory_fd`, and the copy-free path has never run there. Of phones, only a
