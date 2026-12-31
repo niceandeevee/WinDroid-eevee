@@ -26,6 +26,7 @@
 #include "log.hpp"
 #include "nt/accounts.hpp"
 #include "timezone.hpp"
+#include "nt/bluetooth.hpp"
 #include "nt/haptics.hpp"
 #include "nt/power.hpp"
 #include "nt/telephony.hpp"
@@ -538,6 +539,7 @@ static void install_inherited(const BootSpec& spec) {
     if (!spec.child && windows_mobile()) telephony_init();
     if (!spec.child && windows_mobile()) wifi_init();
     if (!spec.child && windows_mobile()) haptics_init();
+    if (!spec.child && windows_mobile()) bluetooth_init();
     if (g_config.phone_boot && !spec.child) sound_init();
     if (g_config.phone_boot && !spec.child) microphone_init();
     power_init();

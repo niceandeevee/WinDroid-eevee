@@ -32,6 +32,7 @@
 #include "condrv.hpp"
 #include "android.hpp"
 #include "disk.hpp"
+#include "bluetooth.hpp"
 #include "haptics.hpp"
 #include "ndis.hpp"
 #include "mount.hpp"
@@ -287,6 +288,7 @@ static NTSTATUS open_file(Call& c, u64 handle_out, u32 access, u64 attrs, u64 io
         else if (windows_mobile() && (f = wifi_open(d))) {}  // nt/wifi.cpp
         else if (windows_mobile() && (f = ril_open(d))) {}   // nt/ril.cpp
         else if (windows_mobile() && (f = haptics_open(d))) {}  // nt/haptics.cpp
+        else if (windows_mobile() && (f = bluetooth_open(d))) {}  // nt/bluetooth.cpp
         if (!f) {
             PN_INFO("[file] device %s is not available", narrow(rp.device).c_str());
             return st::OBJECT_NAME_NOT_FOUND;
@@ -1250,6 +1252,7 @@ NTSYS(NtDeviceIoControlFile) {
     }
     if (f->dev == Device::Motion) return motion_ioctl(c, f, c.arg32(5), c.arg(6), c.arg32(7), c.arg(8), c.arg32(9));
     if (f->dev == Device::Wifi) return wifi_ioctl(c, f, c.arg32(5), c.arg(6), c.arg32(7), c.arg(8), c.arg32(9));
+    if (f->dev == Device::Bluetooth) return bluetooth_ioctl(c, f, c.arg32(5), c.arg(6), c.arg32(7), c.arg(8), c.arg32(9));
     if (f->dev == Device::Pcw) return pcw_ioctl(c, f, c.arg32(5), c.arg(6), c.arg32(7), c.arg(8), c.arg32(9));
     if (f->dev == Device::Wmi) return wmi_ioctl(c, f, c.arg32(5), c.arg(6), c.arg32(7), c.arg(8), c.arg32(9));
     if (f->dev == Device::CmNotify) {

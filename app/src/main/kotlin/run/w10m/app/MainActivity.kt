@@ -3,6 +3,7 @@ package run.w10m.app
 import android.Manifest
 import android.app.Activity
 import android.app.Dialog
+import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -112,6 +113,7 @@ class MainActivity : Activity() {
         session.microphone.onAsk = ::askForMicrophone
         session.wifi.onAsk = ::askForNames
         session.wifi.onPanel = ::openNetworks
+        session.bluetooth.onPanel = ::openBluetooth
         applyDisplayRefreshRate()
         updateFpsHud()
         show(session.state)
@@ -203,6 +205,13 @@ class MainActivity : Activity() {
         return listOf(Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS).any { runCatching { startActivity(Intent(it)) }.isSuccess }
     }
 
+    /** Android asks the user by itself whether to turn it on. For the rest it has only its page. */
+    private fun openBluetooth(on: Boolean): Boolean {
+        if (!resumed || session.state != Session.State.Running || settingsBarred()) return false
+        return listOfNotNull(BluetoothAdapter.ACTION_REQUEST_ENABLE.takeIf { on }, Settings.ACTION_BLUETOOTH_SETTINGS)
+            .any { runCatching { startActivity(Intent(it)) }.isSuccess }
+    }
+
     override fun onPause() {
         super.onPause()
         resumed = false
@@ -215,6 +224,7 @@ class MainActivity : Activity() {
         super.onResume()
         resumed = true
         session.wifi.returned()
+        session.bluetooth.returned()
         applyDisplayRefreshRate()
         updateFpsHud()
         guide.look()
@@ -416,6 +426,7 @@ class MainActivity : Activity() {
             session.microphone.onAsk = {}
             session.wifi.onAsk = {}
             session.wifi.onPanel = { false }
+            session.bluetooth.onPanel = { false }
             session.onNewFrame = { _, _ -> }
         }
         screen.release()

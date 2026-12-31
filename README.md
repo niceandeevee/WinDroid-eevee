@@ -66,7 +66,8 @@ calls from inside the app's sandbox.
 
 **What does not work:** retired Microsoft online services for Windows 10 Mobile (Microsoft account sign-in, downloading new apps from
 Microsoft Store, OneDrive sync and other features that depend on shut-down servers). Calls and SMS can be turned on in Settings > System, but
-have not been tried on a phone yet. Bluetooth and NFC do not work. [KNOWN-ISSUES.md](KNOWN-ISSUES.md) has the whole list.
+have not been tried on a phone yet. Bluetooth headphones play Windows' sound; showing the paired devices in Windows can be turned on
+in the same place and is untried, too. NFC does not work. [KNOWN-ISSUES.md](KNOWN-ISSUES.md) has the whole list.
 
 ## How it works
 

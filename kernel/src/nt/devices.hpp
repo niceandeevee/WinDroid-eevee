@@ -40,7 +40,7 @@ struct Key {  // DEVPROPKEY
 };
 
 // DEVPROPTYPE
-constexpr u32 kTypeUint32 = 7, kTypeGuid = 0xD, kTypeBoolean = 0x11, kTypeString = 0x12, kTypeStringList = 0x2012;
+constexpr u32 kTypeByte = 3, kTypeUint32 = 7, kTypeUint64 = 9, kTypeGuid = 0xD, kTypeBoolean = 0x11, kTypeString = 0x12, kTypeStringList = 0x2012;
 
 // A property as it travels; without a type it is one to remove.
 struct Property {
@@ -49,7 +49,9 @@ struct Property {
     std::vector<u8> data;
 };
 
-enum class Kind : u32 { Interface = 1, Device = 3 };  // DEV_OBJECT_TYPE
+// DEV_OBJECT_TYPE. A container is what the user takes for one device, an endpoint one that is paired (nt/bluetooth.cpp).
+enum class Kind : u32 { Interface = 1, Container = 2, Device = 3, Endpoint = 5, ContainerShown = 9 };
+constexpr bool is_kind(u32 k) { return k == 1 || k == 2 || k == 3 || k == 5 || k == 9; }
 
 // A query's condition (DEVPROP_FILTER_EXPRESSION); see matches().
 struct Condition {
@@ -69,6 +71,15 @@ void host_init();  // forgets what belonged to a process that has died
 // session ends. Those who listen hear of it now, or with `late` each at the time when it asks. For the host.
 void announce(const std::u16string& id, const std::vector<Property>& of_device, const Guid& cls, const std::u16string& reference,
               const std::vector<Property>& of_interface, bool late = false);
+
+// What there is of containers and endpoints from now on, all of it: they have no driver and nobody opens them. Queries hear of
+// what is new, what has changed and what is gone. For the host.
+struct Held {
+    Kind kind;
+    std::u16string id;
+    std::vector<Property> properties;
+};
+void hold(const std::vector<Held>& all);
 
 // Who may make devices, change what is known of them, or reach the memory for sound: not the user, and nobody whose
 // token only says who somebody is. Administrators and the services' accounts may. `what` is for the log.
@@ -102,13 +113,16 @@ struct Filter {
     enum : u32 { AllInterfaces = 1, AllDevices = 2 };
     u32 flags = 0;
     u32 type = 0;  // 0 interfaces of a class, 1 a handle, 2 a device
-    Guid cls;
+    Guid cls;      // for a handle that of its device's interface, if this kernel has events for it
     std::u16string device;
 };
 u64 subscribe(const Filter& f, u64& state_name);  // a number for it; 0: there are too many, or this process has too many
 void unsubscribe(u64 id);
 // Whole notices that fit, as cfgmgr32 reads them. False: there are some, but not even one fits.
 bool take_notices(u64 id, u32 room, std::vector<u8>& out);
+
+// Something happened to a device: who asked to hear of a handle of it gets the event, which has no data.
+void tell_handles(const Guid& cls, const Guid& event);
 
 std::string to_text(const Guid& g);
 

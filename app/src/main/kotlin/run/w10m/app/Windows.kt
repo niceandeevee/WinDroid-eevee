@@ -91,6 +91,15 @@ class Windows(private val context: Context) {
     @Volatile var telephonyRuns = false
         private set
 
+    /** Whether the user wants Android's Bluetooth devices in Windows. What Android has to give for it is in [Bluetooth.ready]. */
+    var bluetooth: Boolean
+        get() = choices.getBoolean("bluetooth", false)
+        set(on) = choices.edit().putBoolean("bluetooth", on).apply()
+
+    /** Whether the Windows that runs has them. */
+    @Volatile var bluetoothRuns = false
+        private set
+
     /** Whether to pass `-v` verbose logging to the kernel (off by default to reduce I/O overhead). */
     var verboseLog: Boolean
         get() = choices.getBoolean("verbose_log", false)
@@ -953,6 +962,8 @@ class Windows(private val context: Context) {
             // Not while Windows sets itself up: it has enough to do then.
             telephonyRuns = Telephony.ready(context, this@Windows) && !settingUp()
             environment()["POCKETNT_TELEPHONY"] = if (telephonyRuns) "1" else "0"
+            bluetoothRuns = Bluetooth.ready(context, this@Windows)
+            environment()["POCKETNT_BLUETOOTH"] = if (bluetoothRuns) "1" else "0"
             if (limited) environment()["POCKETNT_CANARY"] = spare.mapNotNull(::pidOf).joinToString(",")
             if (verboseLog) environment()["POCKETNT_LOGTIME"] = "1"
         }.start()

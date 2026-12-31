@@ -1191,6 +1191,7 @@ The app tells the kernel with these kinds of lines, over the same channel as tou
 | `Z <place>` | Android's time zone, such as `Europe/Berlin`; sent once more when the clock is changed |
 | `W <on 0/1> {<in use> <security> <dBm> <MHz> <name, hexadecimal>}…` | The Wi-Fi networks around, the one in use first. The names are not written to the log |
 | `P …`, `C …`, `S …` | Calls and messages, if the user has turned them on (section 29) |
+| `H …` | Bluetooth: its switch and the paired devices, if the user has turned them on (section 30) |
 
 One more line is a command: **`X`** (the single letter) makes Windows shut down in an orderly way without asking the user. The
 kernel runs Microsoft's own `shutdown.exe /s /f /t 0` as SYSTEM: apps and services are all notified, each has its time, and the
@@ -2300,3 +2301,29 @@ device; the kernel is that device, and hands on what is wanted to the app, and A
 Tried with the two files compiled for a PC between made-up ends [measured, PC, with the address and undefined behaviour sanitizers]: 62 checks with a phone and 7
 without; among them the order of the answers and the news, calls that are held, end or are busy, long messages in both directions, a program that comes
 later, an app that does not answer, lines without sense and requests of every number and several wrong lengths.
+
+## 30. Bluetooth (nt/bluetooth.cpp; since the version after 0.8.0)
+
+**None of this has run on a phone or in Windows yet.** As in section 29, it was read from Microsoft's public files of build 17763 for x64. The phone has 15254 for ARM64, and its
+settings are another program (`SystemSettings.Phone.exe`), whose page for Bluetooth was not there to read. That it asks in the same way is a guess.
+
+It is off until the user turns it on in Settings > System, and then counts from the next start of Windows (`POCKETNT_BLUETOOTH=1`). The app needs Android's permission for nearby
+devices for it, `BLUETOOTH_CONNECT`. Off, there is no radio and no device, as before. Windows' sound over headphones does not need it: Android plays that.
+
+- **The devices do not need `bthserv`.** Programs ask for them with `DevCreateObjectQuery` for association endpoints (type 5) and device containers (2 and 9), and those queries
+  come to the kernel (`nt/pnp.cpp`), which had nothing to answer. On a computer the answers come from the driver through `bthserv`, `dafBth.dll` and the Device
+  Association Service. Here the kernel puts Android's paired devices into its own store, with the names, types and values that `DafBthGetAepProperties` gives them. So the seven services
+  for Bluetooth stay disabled, no process more runs, and what changes in Android is in Windows at once.
+- **The switch** goes through `RmSvc` and `BthRadioMedia.dll`. That one opens an interface of the class `0850302a-…` (BTHPORT) and asks for its events; on an interface of the class
+  `92383b0e-…` it reads the state with `0x411180` and sets it with `0x411184`: 1 or 2 is on, 4 is off. The kernel has both. After a change in Android it sends the
+  event `b74983cd-…`, for which `CM_Register_Notification` for a handle now works.
+- **Only the user turns Android's Bluetooth on or off.** So the switch in Windows opens Android's question or its page, and Windows' request waits until that is done: 5 seconds after
+  the user is back without a change, or after 50 seconds, it fails, and the switch is to go back. As with Wi-Fi, a program can open that page three times a minute.
+- **Not there**: looking for new devices and pairing in Windows (a button in our settings opens Android's page), and data over Bluetooth for programs. Unknown requests fail and
+  are in the log as `[bluetooth] request 0x…`, which is what a first test on a phone should be read for.
+- **What Android does not tell**: the phone's own address (Windows gets `02:00:00:00:00:00`, as every app), and, at the start, which classic devices other than for sound are
+  connected. A keyboard that was connected before Windows started is shown as not connected until it connects anew.
+- No name and no address goes into a log.
+
+Tried with `nt/bluetooth.cpp` and `nt/devices.cpp` compiled for a PC, with Windows' side made up [measured, PC, with the address and undefined behaviour sanitizers]: 100 checks with it on
+and 5 with it off, among them the very conditions of the queries of the settings of 17763, the bytes of the event, the switch in all its endings, and lines without sense.

@@ -107,6 +107,7 @@ std::optional<Property> own_property(const Object& o, const Key& k) {
         if (k == kReference && !o.reference.empty()) return string_property(k, text(o.reference));
         return {};
     }
+    if (o.kind != Kind::Device) return {};
     if (k == kInstanceId) return string_property(k, text(o.id));
     if (k == kEnumerator) return string_property(k, text(o.id).substr(0, o.id.find(u'\\')));
     if (k == kParent) return string_property(k, text(o.device));
@@ -195,6 +196,7 @@ NTSTATUS add(Shared& sh, Object&& o, const std::vector<Property>& properties) {
 constexpr Guid kArrival = guid("cb3a4004-46f0-11d0-b08f-00609713053f");
 constexpr Guid kRemoval = guid("cb3a4005-46f0-11d0-b08f-00609713053f");
 constexpr u32 kEnumeratedDevice = 4, kStartedDevice = 11, kRemovedDevice = 10;
+constexpr u32 kEventOfDevice = 3;  // its own event: {GUID, i32 where a name is in the data, u32 bytes, the data}
 constexpr u32 kNoticeHead = 0x24;
 
 struct Head {
@@ -408,6 +410,55 @@ void announce(const std::u16string& id, const std::vector<Property>& of_device, 
         if (!late) tell_interface(sh, sh.objects.back(), true, publish);
     }
     after(publish);
+}
+
+void hold(const std::vector<Held>& all) {
+    const auto held = [](Kind k) { return k != Kind::Interface && k != Kind::Device; };
+    {
+        Shared& sh = shared();
+        ke::Guard g;
+        const u64 before = sh.change;
+        if (std::erase_if(sh.objects, [&](const Object& o) {
+                return held(o.kind) && std::none_of(all.begin(), all.end(), [&](const Held& h) { return h.kind == o.kind && same_name(h.id, o.id); });
+            }))
+            ++sh.change;
+        for (const Held& h : all) {
+            if (!held(h.kind)) continue;
+            Object* o = look_up(sh, h.kind, h.id);
+            if (!o) {
+                Object n;
+                n.kind = h.kind, n.id.assign(h.id.begin(), h.id.end());
+                add(sh, std::move(n), h.properties);
+                continue;
+            }
+            const bool same = o->properties.size() == h.properties.size() && std::equal(h.properties.begin(), h.properties.end(), o->properties.begin(),
+                [](const Property& p, const Stored& s) { return p.key == s.key && p.type == s.type && std::equal(p.data.begin(), p.data.end(), s.data.begin(), s.data.end()); });
+            if (same) continue;
+            o->properties.clear();
+            put(sh, *o, h.properties);
+        }
+        if (sh.change == before) return;
+    }
+    after({});
+}
+
+void tell_handles(const Guid& cls, const Guid& event) {
+    std::vector<State> publish;
+    {
+        Shared& sh = shared();
+        ke::Guard g;
+        for (Subscription& s : sh.subscriptions) {
+            if (s.type != 1 || s.cls != cls) continue;
+            svector<u8> one = notice({.of_device = kEventOfDevice, .type = 1}, &event, {});
+            // After the GUID there is room for the end of a name, which an event has not.
+            one.resize(kNoticeHead + 16);
+            const u32 tail[2] = {0xFFFFFFFF, 0}, size = kNoticeHead + 16 + sizeof tail;
+            one.insert(one.end(), reinterpret_cast<const u8*>(tail), reinterpret_cast<const u8*>(tail) + sizeof tail);
+            std::memcpy(one.data(), &size, 4);
+            queue(s, std::move(one), publish);
+        }
+    }
+    if (!publish.empty()) after(publish);
 }
 
 u64 new_owner() {

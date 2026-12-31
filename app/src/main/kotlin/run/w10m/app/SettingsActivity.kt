@@ -1,5 +1,6 @@
 package run.w10m.app
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
@@ -110,6 +111,11 @@ class SettingsActivity : Activity() {
     private lateinit var telephonyState: TextView
     private lateinit var telephonyGo: Button
 
+    // Only where there is Bluetooth
+    private var bluetooth: Toggle? = null
+    private lateinit var bluetoothState: TextView
+    private lateinit var bluetoothGo: Button
+
     // Files & Windows Apps
     private lateinit var portalToggle: Toggle
     private lateinit var portalStatus: TextView
@@ -213,6 +219,7 @@ class SettingsActivity : Activity() {
         updater.addListener(onUpdate)
         session.watch(onSession)
         showTelephony()
+        showBluetooth()
         showPortalState()
         val connectivity = getSystemService(ConnectivityManager::class.java)
         val callback = DefaultNetwork { showNetwork() }
@@ -588,6 +595,16 @@ class SettingsActivity : Activity() {
                 addView(telephonyGo, look.own(10))
                 showTelephony()
             }
+            if (Bluetooth.exists(context)) {
+                heading(R.string.bluetooth)
+                bluetooth = toggle(R.string.bluetooth_use, R.string.bluetooth_about, session.windows.bluetooth, ::changeBluetooth)
+                bluetoothState = look.text(13f, look.soft)
+                addView(bluetoothState, look.full(4))
+                bluetoothGo = look.button(R.string.telephony_go_on) { giveBluetooth() }
+                addView(bluetoothGo, look.own(10))
+                addView(look.button(R.string.bluetooth_pair) { runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } }, look.own(10))
+                showBluetooth()
+            }
             heading(R.string.sensors)
             toggle(R.string.share_sensors, R.string.share_sensors_about, session.windows.shareSensors) { on ->
                 session.windows.shareSensors = on
@@ -628,7 +645,15 @@ class SettingsActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
-        if (code != PHONE || results.isEmpty()) return
+        if (results.isEmpty()) return
+        if (code == NEARBY) {
+            showBluetooth()
+            // Android does not ask any more after the user has said no twice.
+            if (!Bluetooth.allowed(this) && !shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)) {
+                Ask(this, getString(R.string.telephony_refused), getString(R.string.bluetooth_refused_how), R.string.camera_blocked_open) { openAppInfo() }.show()
+            }
+        }
+        if (code != PHONE) return
         showTelephony()
         if (results.any { it != PackageManager.PERMISSION_GRANTED }) telephonyRefused()
     }
@@ -638,9 +663,11 @@ class SettingsActivity : Activity() {
         showTelephony()
         if (isFinishing) return
         Ask(this, getString(R.string.telephony_refused), getString(R.string.telephony_refused_how), R.string.camera_blocked_open) {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            openAppInfo()
         }.show()
     }
+
+    private fun openAppInfo() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     private fun showTelephony() {
         telephony ?: return
@@ -655,6 +682,33 @@ class SettingsActivity : Activity() {
         }
         telephonyState.showIf(says != null)
         says?.let(telephonyState::setText)
+    }
+
+    // ── Bluetooth ───────────────────────────────────────────────────────────
+
+    private fun changeBluetooth(on: Boolean) {
+        if (session.windows.bluetooth == on) return
+        session.windows.bluetooth = on
+        showBluetooth()
+        if (on) giveBluetooth()
+    }
+
+    private fun giveBluetooth() {
+        if (session.windows.bluetooth && !Bluetooth.allowed(this)) requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), NEARBY)
+    }
+
+    private fun showBluetooth() {
+        bluetooth ?: return
+        val on = session.windows.bluetooth
+        val ready = Bluetooth.ready(this, session.windows)
+        bluetoothGo.showIf(on && !ready)
+        val says = when {
+            on && !ready -> R.string.bluetooth_missing
+            session.state == Session.State.Running && ready != session.windows.bluetoothRuns -> R.string.telephony_restart
+            else -> null
+        }
+        bluetoothState.showIf(says != null)
+        says?.let(bluetoothState::setText)
     }
 
     private fun addArchitectureInfo(parent: LinearLayout) {
@@ -1309,6 +1363,7 @@ class SettingsActivity : Activity() {
         /** The numbers of the questions for calls and messages. */
         private const val ROLE = 11
         private const val PHONE = 12
+        private const val NEARBY = 13
 
         /** So many places are offered while one writes; Enter shows all. */
         private const val SUGGESTIONS = 5

@@ -18,6 +18,7 @@
 #include "../win32k/panel.hpp"
 #include "../win32k/rim.hpp"
 #include "afd.hpp"
+#include "bluetooth.hpp"
 #include "camera.hpp"
 #include "devices.hpp"
 #include "ndis.hpp"
@@ -523,7 +524,7 @@ NTSTATUS software_device_ioctl(File& f, u32 code, u64 in, u32 in_len, u64 out, u
 //
 // \Device\DeviceApi\Dev\Query, behind DevCreateObjectQuery and DevGetObjects, with which programs ask for devices, their
 // interfaces and what else there is of the kind, and hear of those that come and go. They find what the store has; of
-// containers, classes and paired devices there is nothing, and a query says so at once. It stays open either way.
+// classes there is nothing, and a query says so at once. It stays open either way.
 //
 // 0x470000 with the query begins, 0x470004 fetches what is new. Both are answered with {u32 the request to send next,
 // u32 the room that one should have, u64 0}, the common head of NDR, and as many DEV_QUERY_RESULT_ACTION_DATA as fit.
@@ -542,7 +543,7 @@ struct DeviceQuery {
     std::vector<std::pair<std::u16string, u64>> known;  // what it has been told of, and in which state
     std::vector<std::vector<u8>> results;               // that it has not fetched yet
 
-    bool has_store() const { return kind == static_cast<u32>(Kind::Interface) || kind == static_cast<u32>(Kind::Device); }
+    bool has_store() const { return is_kind(kind); }
     void look();
     // Whether something was put there.
     bool fetch(u64 out, u32 out_len, u64& info);
@@ -690,6 +691,12 @@ NTSTATUS cm_notify_ioctl(File& f, u32 code, u64 in, u32 in_len, u64 out, u32 out
         Filter filter;
         std::memcpy(&filter.flags, raw + 4, 4), std::memcpy(&filter.type, raw + 8, 4);
         if (filter.type == 0) std::memcpy(filter.cls.b, raw + 0x10, 16);
+        if (filter.type == 1) {
+            u64 handle;
+            NTSTATUS s;
+            std::memcpy(&handle, raw + 0x10, 8);
+            if (auto of = ref_as<File>(handle, ObjType::File, s); of && of->dev == Device::Bluetooth) filter.cls = kBluetoothRadio;
+        }
         if (filter.type >= 2) {
             std::u16string id((kFilterSize - 0x10) / 2, 0);
             std::memcpy(id.data(), raw + 0x10, id.size() * 2);

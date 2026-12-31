@@ -28,4 +28,7 @@ bool wifi_line(const char* text);
 void wifi_new_network(const char* before, const char* now);  // what follows the N
 void wifi_host_init();
 
+// Whether Windows' settings are in front: an app that is not suspended.
+bool settings_in_front();
+
 }  // namespace pn

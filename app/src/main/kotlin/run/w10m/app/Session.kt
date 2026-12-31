@@ -109,6 +109,7 @@ class Session private constructor(private val context: Context) : Link.Listener 
     val microphone = Microphone(context)
     private val films = Films()
     val wifi = Wifi(context)
+    val bluetooth = Bluetooth(context)
     private val motor = Motor(context)
     val telephony = Telephony(context)
     /** Whether the user is in front of Windows, and not of a page of ours or another app. */
@@ -454,6 +455,7 @@ class Session private constructor(private val context: Context) : Link.Listener 
             device = Device(context, main, l::tell).apply { seen(visible); start() }
             camera.begin(l::tell)
             wifi.begin(l::tell, l::sendLine)
+            if (windows.bluetoothRuns) bluetooth.begin(l::tell, l::sendLine)
             if (windows.telephonyRuns) telephony.begin(l)
             if (windows.shareSensors && !settingUp) sensors.begin(l::tell)
         }
@@ -595,6 +597,7 @@ class Session private constructor(private val context: Context) : Link.Listener 
         device = null
         camera.end()
         wifi.end()
+        bluetooth.end()
         telephony.end()
         sensors.end()
         link?.close()
@@ -679,6 +682,8 @@ class Session private constructor(private val context: Context) : Link.Listener 
     override fun onFilms(memory: java.io.FileDescriptor?) = films.take(memory)
 
     override fun onWifi(line: String) = wifi.take(line)
+
+    override fun onBluetooth(line: String) = bluetooth.take(line)
 
     override fun onTelephony(line: String) = telephony.take(line)
 

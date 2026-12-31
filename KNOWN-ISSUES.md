@@ -8,7 +8,9 @@ State of 0.8.0. "Tested" means virtual machines with Android 12 and 16 unless a 
   all 28 preinstalled Store apps open locally, and Word, Excel, and PowerPoint create and edit local documents offline as of 0.7.6,
   while OneNote and features requiring retired online endpoints still ask for sign-in and will not connect).
 - **Phones with memory pages of 16 KB.** Windows' programs are made for pages of 4 KB.
-- **Bluetooth, NFC**: not goals.
+- **NFC**: not a goal.
+- **Bluetooth** (Settings > System > *Show Bluetooth in Windows*, off at first) has not been tried on a phone. It only shows the devices that Android is paired with and
+  Android's switch: new devices are paired in Android, and Windows programs cannot send data over Bluetooth. Android plays Windows' sound over headphones without it.
 
 ## Phones
 

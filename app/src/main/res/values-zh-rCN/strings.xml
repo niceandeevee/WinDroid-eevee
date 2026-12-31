@@ -391,6 +391,12 @@
     <string name="telephony_refused">Android 未允许</string>
     <string name="telephony_refused_how">对于不是从应用商店安装的应用，Android 会限制其使用电话和短信。要允许使用，请打开下一页，点按右上角的 ⋮，选择“允许受限制的设置”，然后返回重试。\n\n如果没有这一项，请在该页的“权限”中允许“电话”和“短信”。</string>
     <string name="telephony_give_back">来电仍会由本应用接收。要恢复使用手机自带的电话应用，请在下一页的“电话应用”中选择它。</string>
+    <string name="bluetooth">蓝牙</string>
+    <string name="bluetooth_use">在 Windows 中显示蓝牙</string>
+    <string name="bluetooth_about">Windows 会显示本机已配对的设备，它的蓝牙开关会打开 Android 的蓝牙设置。配对在 Android 中进行。即使不开启此项，蓝牙耳机和音箱也能播放 Windows 的声音。这是新功能，尚未在手机上试过。</string>
+    <string name="bluetooth_missing">Android 尚未授予“附近的设备”权限，因此 Windows 没有蓝牙。</string>
+    <string name="bluetooth_pair">在 Android 中配对设备</string>
+    <string name="bluetooth_refused_how">请在下一页的“权限”中允许“附近的设备”，然后返回。</string>
     <string name="call_title">电话</string>
     <string name="call_dial">呼叫</string>
     <string name="call_delete">删除</string>

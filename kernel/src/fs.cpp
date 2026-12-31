@@ -334,6 +334,10 @@ NTSTATUS resolve_nt_path(const std::u16string& nt_in, ResolvedPath& out, bool al
             out.device = u"PntVib";
             return st::SUCCESS;
         }
+        if (starts_with_i(rest, u"ROOT#PNTBTH#")) {  // nt/bluetooth.cpp: the same radio behind both of its interfaces
+            out.device = u"PntBth";
+            return st::SUCCESS;
+        }
         if (starts_with_i(rest, u"PIPE\\")) {  // \\.\pipe\name
             out.device = u"NamedPipe\\" + rest.substr(5);
             return st::SUCCESS;

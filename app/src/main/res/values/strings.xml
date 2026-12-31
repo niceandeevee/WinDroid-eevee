@@ -392,6 +392,12 @@
     <string name="telephony_refused">Android did not allow it</string>
     <string name="telephony_refused_how">Android keeps calls and text messages from apps that were not installed from a store. To allow them, open the next page, tap ⋮ at the top right and choose “Allow restricted settings”. Then come back and try again.\n\nIf there is no such entry, allow Phone and SMS there under Permissions.</string>
     <string name="telephony_give_back">Calls still come to this app. To have your phone’s own app for them again, choose it on the next page under Phone app.</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="bluetooth_use">Show Bluetooth in Windows</string>
+    <string name="bluetooth_about">Windows sees the devices that this phone is paired with, and its switch opens Android’s. Pairing is done in Android. Headphones and speakers play Windows’ sound without this, too. This is new and has not been tried on a phone.</string>
+    <string name="bluetooth_missing">Android has not given the permission for nearby devices, so Windows has no Bluetooth.</string>
+    <string name="bluetooth_pair">Pair a device in Android</string>
+    <string name="bluetooth_refused_how">On the next page, allow Nearby devices under Permissions. Then come back.</string>
     <string name="call_title">Phone</string>
     <string name="call_dial">Call</string>
     <string name="call_delete">Delete</string>

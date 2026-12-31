@@ -487,7 +487,7 @@ is not put into the image for now. For details see research/09-camera.md.
 | Restrictions of the sandbox on a real phone (SELinux, executable memory) | Needs a real phone; reading Android 16's policy leads to the conclusion that it is allowed | The test VM has SELinux turned off, so this **cannot be tested** on the VM |
 
 ## 6. Clear limits
-- Mobile networks, Bluetooth and NFC are not goals. Calls and SMS are since 2026-12-31 (research/02-kernel.md, section 29). Camera and Wi-Fi are goals since 2026-12-27 (3.12, 3.13).
+- Mobile networks and NFC are not goals. Calls and SMS are since 2026-12-31 (research/02-kernel.md, section 29), and of Bluetooth the switch and the paired devices (section 30). Camera and Wi-Fi are goals since 2026-12-27 (3.12, 3.13).
 - Functions that need Microsoft's online services (downloads from the Store, signing in to accounts, Maps, Cortana's online
   search) may be unusable because the services have stopped.
 - DRM and licence checks are not bypassed (3.7b).

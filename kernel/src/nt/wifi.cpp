@@ -340,8 +340,9 @@ struct Radio : Opened {
     }
 };
 Radio& radio(const File& f) { return *std::static_pointer_cast<Radio>(f.state); }
-// Whether Windows' settings are in front: an app that is not suspended. A scan is then for their page of networks, as
-// Windows scans by itself only at the start and for the action centre.
+}  // namespace
+
+// A scan is then for their page of networks, as Windows scans by itself only at the start and for the action centre.
 bool settings_in_front() {
     ke::Guard g;
     for (const ke::Cell* p : ke::processes()) {
@@ -352,6 +353,8 @@ bool settings_in_front() {
     }
     return false;
 }
+
+namespace {
 
 // Which network Android uses, and whether its Wi-Fi is on, no app decides but the user, in Android's own panel (W panel,
 // phone.hpp). The app opens it if the user sees the app, and says when it is closed: W back. One wish can come here in

@@ -42,6 +42,9 @@ class Link(private val name: String, private var width: Int, private var height:
         /** What Windows wants of the phone's Wi-Fi; see [Wifi.take]. */
         fun onWifi(line: String)
 
+        /** What Windows wants of the phone's Bluetooth; see [Bluetooth.take]. */
+        fun onBluetooth(line: String)
+
         /** Windows wants the phone to vibrate, or to stop; see [Motor.take]. */
         fun onMotor(line: String)
 
@@ -254,6 +257,7 @@ class Link(private val name: String, private var width: Int, private var height:
             }
             line.startsWith("x ") -> listener.onEnded(line != "x 0")
             line.startsWith("s W ") -> listener.onWifi(line.substring(2))
+            line.startsWith("s H ") -> listener.onBluetooth(line.substring(2))
             line.startsWith("s C ") || line.startsWith("s S ") -> listener.onTelephony(line.substring(2))
             line.startsWith("M ") -> listener.onSensors(this, line.drop(2))
             line.startsWith("t ") -> line.split(" ").let { listener.onColors(it[1] == "1", it[2].toInt() or (0xFF shl 24)) }
