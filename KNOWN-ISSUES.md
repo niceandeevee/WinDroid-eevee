@@ -25,8 +25,8 @@ State of 0.8.0. "Tested" means virtual machines with Android 12 and 16 unless a 
 - The picture is 1440x2560, the only size that this Windows has pictures for, and is scaled to the screen, with black borders. *Use native device
   resolution* (Settings → System) fills the screen; it is experimental, and some pages of Windows may look odd with it.
 
-- **Start is one green area** on one phone since its GPU draws Start (not in a release yet); the cause is not known. WinDroid is to notice it after
-  some seconds and let the processor draw Start, which has not been tried on that phone. If it stays green, turn off *Draw Start with the GPU* (Settings > System).
+- **Start was one green area** on a phone with a Mali-G57 (not in a release). A fault of its driver is the cause as far as we can tell; WinDroid avoids it now, which has not been
+  confirmed on that phone yet. *Draw apps and DWM with the GPU* has no effect on such a phone.
 
 ## Windows
 

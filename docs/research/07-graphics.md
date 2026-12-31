@@ -1032,8 +1032,8 @@ Start uses only vertex and pixel shaders (section 13.13), so most of that is ref
 - **Data that several instances share** (a step rate other than 1) without `VK_EXT_vertex_attribute_divisor` or its KHR twin was drawn wrongly in silence. It is a missing feature now, too.
 - **Other programs** still have to have all of Direct3D 11.0. When one is refused at its start, that is for the programs other than Start (`apps_unfit`); before,
   "Draw apps and DWM with the GPU" took the GPU from Start, too. A test build of the same day (75a86c8) gave the GPU to every program on Start's terms. On the phone of
-  section 13.22 the screen then stayed black [reported by its user]; that dwm was drawn by that GPU is the likely reason [guess, no log]. It was taken back. It is to come
-  again, without dwm at first, when the cause of the green Start is known.
+  section 13.22 the screen then stayed black [reported by its user]; only with that setting on. It was taken back. It is to come
+  again, without dwm at first, when Start is right on that phone.
 
 **Tried** [measured, PC, pntgpu built for x86 with the address and undefined behaviour sanitizers, on Mesa's software Vulkan, driven through its ring]:
 14 block formats, 60x36 with 6 levels and a copy to an image of 30x18, unpacked here and by Mesa: the unpacked texels are within one level of 255 of Pillow's, or of the
@@ -1044,13 +1044,25 @@ Vulkan's validation layer has nothing to say. `POCKETNT_GPU_WITHOUT=bc,dual,each
 
 ### 13.22 A phone on which Start is one green area (2026-12-31)
 
-On the phone of section 13.21, with that change, the whole area of Start is `#6AFB92`, while the status bar over it, tapping, and apps are right [observed, one screenshot].
-The colour is nowhere in our source. **The cause is not known.** Checked without finding it: the descriptor sets (Start uses 2 of the 4 that every GPU has), and the
-barriers (Vulkan's validation with synchronization, 10 cases of the rig; it does find a barrier that was taken out on purpose).
+On the phone of section 13.21, with that change, the whole area of Start was `#6AFB92`, while the status bar over it, tapping, and apps were right [observed, one screenshot].
+
+**What the log said** [observed]: a Mali-G57 MC2 with Vulkan 1.3.219 and driver 0x9801000, which is r38p1. Start itself clears to that green and then draws textures over it,
+one triangle list after another, blended. No draw was refused, and none left a trace.
+
+**The cause** [inferred]: the strides of the vertex buffers. We gave them with `vkCmdBindVertexBuffers2`, as a dynamic state. An engineer of Arm says in Arm's forum that this is "broken on
+r36p0 up-to-and-including r39 (except for r38p2)", that in r40 and r41 a stride also changes earlier draws, and that one is to avoid it until r42
+(community.arm.com, "VK_EXT_extended_dynamic_state: bindVertexBuffers2EXT doesn't work correctly"). With strides of nought every triangle is a point.
+So with an Arm driver before r42 the strides are part of the pipeline (`g_fixed_strides`), and `vkCmdBindVertexBuffers` binds the buffers.
+
+[measured, PC] A stand-in for the driver that drops these strides gives `ff6afb92` all over with the code from before, the colour in the phone's log; with the fixed strides the picture is
+byte for byte that of a driver without the fault. 8 cases of the rig give the same pictures either way, and the validation layer has nothing to say.
+`POCKETNT_GPU_WITHOUT=strides` takes this path on any GPU. **Not tested:** the phone.
+
+The black screen with dwm on the same GPU (75a86c8) fits the same cause [guess]: its user saw it only with "Draw apps and DWM with the GPU" on.
 
 So that a log can tell: pntgpu looks at 24x24 points of each picture of 400x400 and more that is shown. If a drawn one has a single colour other than black, the log has the
 last 40 draws and clears before it, with sizes, formats, textures and the first constants, for three pictures. It also says which picture was the first with
 more than one colour, and always names the GPU, its Vulkan and its driver. After 120 pictures with more than one colour it looks no more.
 
-If the GPU lacks features and 8 such pictures come in a row, over 3 seconds or more, pntgpu ends with "it needs right pictures", and WARP draws for the rest of the session, as for a
+If the GPU lacks features and no picture has been right 8 seconds after the first such one, pntgpu ends with "it needs right pictures", and WARP draws for the rest of the session, as for a
 missing feature. [measured on a PC with the real `gpu.cpp` and pntgpu; not on that phone] A GPU that has everything only gets the lines in the log.

@@ -113,6 +113,9 @@ PFN_vkCmdDrawIndirectByteCountEXT p_draw_xfb;
 bool g_dual_source = true, g_each_blend = true, g_viewports = true, g_wires = true;  // a program that uses one that is not there: unfit()
 VkBool32 g_divisor = VK_FALSE;
 bool g_null = false, g_cube_arrays = false;
+// Arm's drivers r36 to r39 lose the strides that vkCmdBindVertexBuffers2 gives, and r40 and r41 apply them to earlier draws, too (Arm in its
+// forum, 07-graphics.md section 13.22): there they are part of the pipeline.
+bool g_fixed_strides = false;
 std::string g_lacks, g_lacks_more;  // of what Direct3D 11.0 has to have: all, and what no program can do without
 
 u32 find_memory_type(u32 bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags avoid = 0) {
@@ -138,6 +141,7 @@ void without(VkPhysicalDeviceFeatures& f) {
     for (auto [name, has] : {std::pair{"dual", &f.dualSrcBlend}, {"each", &f.independentBlend}, {"viewports", &f.multiViewport}, {"wires", &f.fillModeNonSolid},
                              {"clips", &f.shaderClipDistance}, {"bc", &f.textureCompressionBC}, {"divisor", &g_divisor}})
         if (strstr(v, name)) *has = VK_FALSE;
+    if (strstr(v, "strides")) g_fixed_strides = true;
 }
 
 void init_device() {
@@ -212,7 +216,9 @@ void init_device() {
     if (const char* v = getenv("POCKETNT_GPU_TEXELS")) g_texels = std::min(g_texels, u32(std::max(1, atoi(v))));  // the same
     if (!v13.dynamicRendering) die("no dynamic rendering");
     if (!g_null) log("[gpu] no null descriptors: small objects take the place of what is not bound");
+    g_fixed_strides = g_props.vendorID == 0x13B5 && VK_API_VERSION_MAJOR(g_props.driverVersion) < 42;
     without(f.features);
+    if (g_fixed_strides) log("[gpu] this driver needs the strides of vertices in the pipelines");
     // Feature level 11.0 is all or nothing: a program that is told of it may use everything in it. `noticed`: we see it
     // ourselves when a program uses this; what has a bit, the driver sees (driver/umd).
     auto need = [](bool have, const char* what, u32 bit = 0, bool noticed = false) {
@@ -716,8 +722,8 @@ constexpr u32 kLooks = 3;
 std::atomic<u32> g_looks{0};  // how many pictures of one colour the log has
 std::atomic<bool> g_watch{true};
 void look(const Look& k) {
-    static u32 seen = 0, right = 0, wrong = 0;
-    static timespec since;
+    static u32 seen = 0;
+    static std::atomic<u32> right{0};
     const u8* p = g_arenas[k.at.arena].map + k.at.offset;
     const u32 n = std::min(k.bytes, 8u);
     constexpr u32 kSteps = 24;
@@ -728,16 +734,19 @@ void look(const Look& k) {
             one = !memcmp(p, p + u64(k.height - 1) * y / (kSteps - 1) * k.pitch + u64(k.width - 1) * x / (kSteps - 1) * k.bytes, n);
     if (!one) {
         if (!right) log("[gpu] picture %u, %ux%u, is the first with more than one colour (%u draws)", seen, k.width, k.height, k.draws);
-        wrong = 0;
         if (++right >= 120) g_watch = false;  // this GPU draws: no more work with this
         return;
     }
     u64 colour = 0;
     memcpy(&colour, p, n);
     if (!(colour & 0xFFFFFF)) return;  // black: nothing yet
-    timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    if (!wrong++) since = now;
+    // Only a GPU that lacks something: elsewhere a program may well mean it. By the clock, as a screen at rest shows no more pictures.
+    static bool waits = false;
+    if (!g_lacks.empty() && !right && !std::exchange(waits, true))
+        std::thread([] {
+            sleep(8);
+            if (!right) die("it needs right pictures, and this GPU draws all of one colour");
+        }).detach();
     if (g_looks < kLooks) {
         log("[gpu] picture %u, %ux%u, has one colour, %0*llx, after %u draws and %u that could not be made", seen, k.width, k.height, int(n * 2),
             static_cast<unsigned long long>(colour), k.draws, k.skipped);
@@ -748,8 +757,6 @@ void look(const Look& k) {
         }
         ++g_looks;
     }
-    // Only a GPU that lacks something: elsewhere a program may well mean it.
-    if (!g_lacks.empty() && wrong >= 8 && now.tv_sec - since.tv_sec >= 3) die("it needs right pictures, and this GPU draws all of one colour");
 }
 
 void completion_thread() {
@@ -1026,6 +1033,7 @@ struct PipelineKey {
     VkFormat color[8], depth, stencil;
     u32 fill, clip, bias, streams;
     u32 alpha_red;  // the targets (bits) that are an R8 in place of an A8
+    u32 strides[32];  // by binding, with g_fixed_strides
 };
 struct Pipeline {
     VkPipeline pipeline = {};
@@ -1106,7 +1114,7 @@ Pipeline make_pipeline(const PipelineKey& k) {
             bool there = false;
             for (auto& b : bindings) there |= b.binding == at;
             if (there) continue;
-            bindings.push_back({at, 0, e.per_instance ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX});
+            bindings.push_back({at, at < 32 ? k.strides[at] : 0, e.per_instance ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX});
             if (e.per_instance && e.step != 1) divisors.push_back({at, e.step});
         }
     if (needs & ~covered) {  // the layout does not have them: they read as nought
@@ -1175,7 +1183,8 @@ Pipeline make_pipeline(const PipelineKey& k) {
         VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE,
         VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_CULL_MODE,
         VK_DYNAMIC_STATE_FRONT_FACE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE};
-    VkPipelineDynamicStateCreateInfo dy{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, nullptr, 0, u32(std::size(kDynamic)), kDynamic};
+    static_assert(kDynamic[std::size(kDynamic) - 1] == VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE);
+    VkPipelineDynamicStateCreateInfo dy{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, nullptr, 0, u32(std::size(kDynamic)) - g_fixed_strides, kDynamic};
     VkPipelineRenderingCreateInfo ri{VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, nullptr, 0, colors, k.color, k.depth, k.stencil};
     VkGraphicsPipelineCreateInfo gi{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri};
     gi.stageCount = u32(stages.size());
@@ -1669,6 +1678,8 @@ u64 alpha_uavs(const u32* uavs, u32 start, u32 count) {
     return r;
 }
 
+u32 vertex_stride(const VertexBuffer& v) { return g_buffers.get(v.buffer) ? v.stride : 0; }
+
 bool prepare_pipeline() {
     auto& x = *g_ctx;
     static PipelineKey k;
@@ -1720,9 +1731,12 @@ bool prepare_pipeline() {
     k.bias = raster && (raster->is.bias || raster->is.slope != 0);
     k.topology = x.topology;
     k.layout = x.layout;
-    if (auto* l = g_layouts.get(x.layout))
+    if (auto* l = g_layouts.get(x.layout)) {
         for (auto& e : l->elements)
             if (e.reg < 32) key[1].in[e.reg] = format_of(e.format).type;
+        if (g_fixed_strides)
+            for (size_t i = 0; i < l->slots.size() && i < 32; ++i) k.strides[i] = vertex_stride(x.vertex[l->slots[i] & 31]);
+    }
     key[1].link_all = tess || sh[2];
     key[4].link_all = sh[2] != nullptr;
     key[sh[2] ? 2 : tess ? 4 : 1].so_id = so;
@@ -1802,10 +1816,11 @@ void set_vertices() {
             touch(q);
             b[n] = q ? g_arenas[q->at.arena].buffer : g_zeros;
             o[n] = q ? q->at.offset + v.offset : 0;
-            stride[n++] = q ? v.stride : 0;
+            stride[n++] = vertex_stride(v);
         }
     if (n < g_props.limits.maxVertexInputBindings) b[n] = g_zeros, o[n] = stride[n] = 0, ++n;  // what a shader reads that the layout does not have
-    vkCmdBindVertexBuffers2(g_cmd, 0, n, b, o, nullptr, stride);
+    if (g_fixed_strides) vkCmdBindVertexBuffers(g_cmd, 0, n, b, o);
+    else vkCmdBindVertexBuffers2(g_cmd, 0, n, b, o, nullptr, stride);
     if (Buffer* q = g_buffers.get(x.index)) touch(q), vkCmdBindIndexBuffer(g_cmd, g_arenas[q->at.arena].buffer, q->at.offset + x.index_offset, x.index_format == 42 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
     g_rec.vertices = false;
 }
@@ -2382,7 +2397,10 @@ void run(const Command* c) {
         }
         break;
     }
-    case Op::DestroyBuffer: destroy_later(g_buffers, as<ObjectCmd>(c).id); break;
+    case Op::DestroyBuffer:
+        destroy_later(g_buffers, as<ObjectCmd>(c).id);
+        if (g_fixed_strides) g_rec.pipeline_dirty = true;
+        break;
     case Op::CreateView: create_view(as<ViewCmd>(c)); break;
     case Op::DestroyView: {
         u32 id = as<ObjectCmd>(c).id;
@@ -2548,6 +2566,7 @@ void run(const Command* c) {
         auto& k = as<VertexBuffersCmd>(c);
         memcpy(x.vertex + k.start, &k + 1, k.count * sizeof(VertexBuffer));
         g_rec.vertices = true;
+        if (g_fixed_strides) g_rec.pipeline_dirty = true;
         break;
     }
     case Op::IndexBuffer: {

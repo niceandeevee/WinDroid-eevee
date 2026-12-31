@@ -9,7 +9,8 @@ Versions before 0.7.3 were never published; they are listed so that the numbers 
 - **More phones' GPUs draw Start**: a GPU without the old compressed texture formats, blending with two sources, several viewports or wire frames was refused, though Start had
   not asked for any of these. The formats are unpacked by WinDroid now; if Start does ask for one of the others, it goes back to the processor, and the log names it.
 - **"Draw apps and DWM with the GPU" on a phone whose GPU cannot do that** no longer takes the GPU from Start as well.
-- **A Start of one colour** on a GPU that lacks features: after some seconds the processor draws it instead, and the log says what the GPU was asked to draw.
+- **Start without tiles, all green, on Mali GPUs** with Arm's drivers before r42: these lose how far apart the vertices are. WinDroid tells them in another way now.
+- **A Start of one colour** on a GPU that lacks features: after 8 seconds the processor draws it instead, and the log says what the GPU was asked to draw.
 - **The log says more by itself**: which program has crashed, and whether Windows has the phone and a card.
 - **Start is drawn by the phone's GPU from the beginning**: before, that had to be turned on in Settings. Who has turned it off keeps it off. Without the
   GPU, "Auto" for the refresh rate now means 60 Hz, as Start hardly gets more pictures at 120 Hz then and other programs take more of the processor.
