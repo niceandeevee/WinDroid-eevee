@@ -25,6 +25,9 @@ State of 0.8.0. "Tested" means virtual machines with Android 12 and 16 unless a 
 - The picture is 1440x2560, the only size that this Windows has pictures for, and is scaled to the screen, with black borders. *Use native device
   resolution* (Settings → System) fills the screen; it is experimental, and some pages of Windows may look odd with it.
 
+- **Start is one green area** on one phone since its GPU draws Start (not in a release yet); the cause is not known. Turn off *Draw Start with the GPU* there
+  (Settings > System). The log says what was drawn.
+
 ## Windows
 
 - **Calls and SMS** (Settings > System > *Use the phone in Windows*, off at first) have been tried on one phone only, where Windows crashed when it heard of the SIM card. That is repaired, but no call or message has gone

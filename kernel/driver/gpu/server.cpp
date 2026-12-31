@@ -33,6 +33,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "../common/protocol.hpp"
@@ -86,7 +87,7 @@ void wake(volatile u32* at) { syscall(SYS_futex, at, FUTEX_WAKE, INT32_MAX, null
     } while (0)
 
 // The program has asked for something that this GPU lacks. The kernel knows these words (win32k/gpu.cpp): it does not count
-// this as a loss, and lets WARP draw for the rest of the session.
+// this as a loss, and lets WARP draw this program for the rest of the session.
 [[noreturn]] void unfit(const char* what) {
     char s[sizeof Header{}.why];
     snprintf(s, sizeof s, "it needs %s, which this GPU lacks", what);
@@ -110,7 +111,8 @@ PFN_vkCmdBeginTransformFeedbackEXT p_begin_xfb;
 PFN_vkCmdEndTransformFeedbackEXT p_end_xfb;
 PFN_vkCmdDrawIndirectByteCountEXT p_draw_xfb;
 bool g_dual_source = true, g_each_blend = true, g_viewports = true, g_wires = true;  // a program that uses one that is not there: unfit()
-bool g_divisor = false, g_null = false, g_cube_arrays = false;
+VkBool32 g_divisor = VK_FALSE;
+bool g_null = false, g_cube_arrays = false;
 std::string g_lacks, g_lacks_more;  // of what Direct3D 11.0 has to have: all, and what no program can do without
 
 u32 find_memory_type(u32 bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags avoid = 0) {
@@ -134,7 +136,7 @@ void without(VkPhysicalDeviceFeatures& f) {
     const char* v = getenv("POCKETNT_GPU_WITHOUT");
     if (!v) return;
     for (auto [name, has] : {std::pair{"dual", &f.dualSrcBlend}, {"each", &f.independentBlend}, {"viewports", &f.multiViewport}, {"wires", &f.fillModeNonSolid},
-                             {"clips", &f.shaderClipDistance}, {"bc", &f.textureCompressionBC}})
+                             {"clips", &f.shaderClipDistance}, {"bc", &f.textureCompressionBC}, {"divisor", &g_divisor}})
         if (strstr(v, name)) *has = VK_FALSE;
 }
 
@@ -172,7 +174,8 @@ void init_device() {
         return false;
     };
     want("VK_KHR_external_memory_fd");
-    if (g_verbose) log("[gpu] %s, %u vertex bindings", g_props.deviceName, g_props.limits.maxVertexInputBindings);
+    log("[gpu] %s, Vulkan %u.%u.%u, driver %x, %u vertex bindings", g_props.deviceName, VK_API_VERSION_MAJOR(g_props.apiVersion), VK_API_VERSION_MINOR(g_props.apiVersion),
+        VK_API_VERSION_PATCH(g_props.apiVersion), g_props.driverVersion, g_props.limits.maxVertexInputBindings);
     VkPhysicalDeviceVulkan13Features v13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
     VkPhysicalDeviceVulkan12Features v12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, &v13};
     VkPhysicalDeviceVulkan11Features v11{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES, &v12};
@@ -186,7 +189,7 @@ void init_device() {
     bool has_xfb = want("VK_EXT_transform_feedback");
     if (has_xfb) chain(xfb);
     if (want("VK_EXT_robustness2")) chain(robust);
-    if (want("VK_EXT_vertex_attribute_divisor")) chain(divisor);
+    if (want("VK_EXT_vertex_attribute_divisor") || want("VK_KHR_vertex_attribute_divisor")) chain(divisor);  // the same under two names
     g_has_maintenance5 = want("VK_KHR_maintenance5");
     if (g_has_maintenance5) chain(m5);
     VkPhysicalDeviceCustomBorderColorFeaturesEXT border{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT};
@@ -623,6 +626,13 @@ struct Finished {  // a query whose results are due with a submission
     Place to;
     Slots slots;
 };
+// A picture that is shown, to be looked at once it is there: one that has been drawn and has a single colour is most likely
+// wrong. The log then says what was drawn, as a phone's GPU can be looked at in no other way.
+struct Look {
+    Place at;
+    u32 pitch, width, height, bytes, draws, skipped;
+    std::string how;
+};
 struct Submission {
     VkCommandPool pool = {};
     VkCommandBuffer cmd = {};
@@ -633,6 +643,7 @@ struct Submission {
     std::vector<Finished> queries;
     std::vector<Place> read_at;
     std::vector<u64> read_size;
+    std::vector<Look> looks;
     u32 serial = 0;
 };
 std::mutex g_mu;
@@ -695,6 +706,34 @@ void finish_query(const Finished& q) {
     out->value[1] = sum[1];
 }
 
+constexpr u32 kLooks = 3;
+std::atomic<u32> g_looks{0};  // how many pictures of one colour the log has
+void look(const Look& k) {
+    const u8* p = g_arenas[k.at.arena].map + k.at.offset;
+    const u32 n = std::min(k.bytes, 8u);
+    constexpr u32 kSteps = 24;
+    static u32 seen = 0;
+    ++seen;
+    for (u32 y = 0; y < kSteps; ++y)
+        for (u32 x = 0; x < kSteps; ++x)
+            if (memcmp(p, p + u64(k.height - 1) * y / (kSteps - 1) * k.pitch + u64(k.width - 1) * x / (kSteps - 1) * k.bytes, n)) {
+                static bool said = false;
+                if (!std::exchange(said, true)) log("[gpu] picture %u, %ux%u, is the first with more than one colour (%u draws)", seen, k.width, k.height, k.draws);
+                return;
+            }
+    u64 colour = 0;
+    memcpy(&colour, p, n);
+    if (!(colour & 0xFFFFFF)) return;  // black: nothing yet
+    if (g_looks.fetch_add(1) >= kLooks) return;
+    log("[gpu] picture %u, %ux%u, has one colour, %0*llx, after %u draws and %u that could not be made", seen, k.width, k.height, int(n * 2),
+        static_cast<unsigned long long>(colour), k.draws, k.skipped);
+    for (size_t at = 0; at < k.how.size();) {
+        const size_t end = k.how.find('\n', at);
+        log("[gpu]   %s", k.how.substr(at, end - at).c_str());
+        at = end + 1;
+    }
+}
+
 void completion_thread() {
     for (;;) {
         Submission* s;
@@ -707,6 +746,7 @@ void completion_thread() {
         if (r != VK_SUCCESS) die("the GPU has stopped", r);
         for (size_t i = 0; i < s->read_at.size(); ++i) sync_range(s->read_at[i], s->read_size[i], false);
         for (auto& q : s->queries) finish_query(q);
+        for (auto& k : s->looks) look(k);
         std::atomic_thread_fence(std::memory_order_seq_cst);
         g_header->completed = s->serial;
         std::atomic_thread_fence(std::memory_order_seq_cst);
@@ -743,6 +783,7 @@ void start_submission() {
         s->queries.clear();
         s->read_at.clear();
         s->read_size.clear();
+        s->looks.clear();
         vkResetFences(g_dev, 1, &s->fence);
         vkResetCommandPool(g_dev, s->pool, 0);
         for (auto p : s->pools) vkResetDescriptorPool(g_dev, p, 0);
@@ -1056,6 +1097,7 @@ Pipeline make_pipeline(const PipelineKey& k) {
             if ((needs & ~covered) >> i & 1) attributes.push_back({i, nothing, kNothing[k.stage[1]->key.in[i]], 0});
         bindings.push_back({nothing, 0, VK_VERTEX_INPUT_RATE_INSTANCE});
     }
+    if (!divisors.empty() && !g_divisor) unfit("data that several instances share");
     VkPipelineVertexInputDivisorStateCreateInfoEXT di{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_DIVISOR_STATE_CREATE_INFO_EXT, nullptr, u32(divisors.size()), divisors.data()};
     VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO, divisors.empty() || !g_divisor ? nullptr : &di, 0,
                                             u32(bindings.size()), bindings.data(), u32(attributes.size()), attributes.data()};
@@ -1770,7 +1812,66 @@ void start_queries() {
     }
 }
 
+// What has been drawn since the last picture that was shown, the last of it: see Look.
+std::deque<std::string> g_story;
+u32 g_drawn = 0, g_skipped = 0;
+__attribute__((format(printf, 1, 2))) void tell(const char* f, ...) {
+    char t[500];
+    va_list a;
+    va_start(a, f);
+    vsnprintf(t, sizeof t, f, a);
+    va_end(a);
+    if (g_story.size() >= 40) g_story.pop_front();
+    g_story.push_back(t);
+}
+void tell_draw(bool made) {
+    if (g_looks >= kLooks || !g_ctx) return;
+    ++(made ? g_drawn : g_skipped);
+    auto& x = *g_ctx;
+    char t[480];
+    size_t n = 0;
+    auto add = [&](const char* f, auto... a) {
+        const int k = snprintf(t + n, sizeof t - n, f, a...);
+        n = std::min(sizeof t - 1, n + size_t(std::max(0, k)));
+    };
+    auto* v = g_views.get(x.targets.target[0]);
+    auto *vs = g_shaders.get(x.stage[1].shader), *ps = g_shaders.get(x.stage[0].shader);
+    add("%s to %u", made ? "draw" : "NO draw", v ? v->is.resource : 0);
+    if (v && v->image) add(" (%ux%u f%u)", v->width, v->height, v->is.format);
+    add(" vs %x ps %x", vs ? u32(hash(vs->code.data(), vs->code.size() * 4)) : 0, ps ? u32(hash(ps->code.data(), ps->code.size() * 4)) : 0);
+    const float* w = x.viewports.v[0];
+    add(" view %.0f,%.0f %.0fx%.0f", w[0], w[1], w[2], w[3]);
+    if (auto* r = g_rasters.get(x.raster); r && r->is.scissor) add(" cut %d,%d %d,%d", x.scissors.r[0][0], x.scissors.r[0][1], x.scissors.r[0][2], x.scissors.r[0][3]);
+    if (auto* b = g_blends.get(x.blend); b && b->is.target[0].enable) add(" blend %u,%u,%u", b->is.target[0].src, b->is.target[0].dst, b->is.target[0].op);
+    for (int stage = 1; made && stage >= 0; --stage)
+        if (g_vs[stage])
+            for (auto& q : g_vs[stage]->info.slots) {
+                if (q.kind == dxbc::Kind::Constants) {
+                    Buffer* b = g_buffers.get(x.stage[stage].constants[q.slot]);
+                    const u32 at = b ? x.stage[stage].constants_at[q.slot] : 0;
+                    if (!b || at + 16 > b->size) {
+                        add(" %cc%u none", stage ? 'v' : 'p', q.slot);
+                        continue;
+                    }
+                    float c[4];
+                    memcpy(c, g_arenas[b->at.arena].map + b->at.offset + at, 16);
+                    add(" %cc%u %.3g %.3g %.3g %.3g", stage ? 'v' : 'p', q.slot, c[0], c[1], c[2], c[3]);
+                } else if (q.binding >= dxbc::kResources && q.binding < dxbc::kUavs) {
+                    View* r = g_views.get(x.stage[stage].textures[q.slot]);
+                    if (r && r->image) add(" %ct%u %u (%ux%u f%u)", stage ? 'v' : 'p', q.slot, r->is.resource, r->image->is.width, r->image->is.height, r->is.format);
+                    else add(" %ct%u %s", stage ? 'v' : 'p', q.slot, r ? "buffer" : "none");
+                }
+            }
+    tell("%s", t);
+}
+
+bool make_ready();
 bool before_draw() {
+    const bool made = make_ready();
+    tell_draw(made);
+    return made;
+}
+bool make_ready() {
     if (!g_ctx || !prepare_pipeline()) return false;
     auto& x = *g_ctx;
     // Moving buffers and textures into place may need work outside of rendering: there is none now.
@@ -2048,6 +2149,14 @@ void present(const PresentCmd& c) {
     g_dirty = true;
     g_now->read_at.push_back(c.to);
     g_now->read_size.push_back(bytes);
+    if (g_looks < kLooks && c.width >= 400 && c.height >= 400) {  // the screen's, not a tile's
+        Look k{c.to, c.pitch, c.width, c.height, im->format.bytes, g_drawn, g_skipped, {}};
+        if (g_drawn + g_skipped)
+            for (auto& t : g_story) k.how += t + "\n";
+        k.how += "shown: " + std::to_string(c.image) + ", f" + std::to_string(im->is.format) + "\n";
+        if (g_drawn + g_skipped) g_now->looks.push_back(std::move(k));
+        g_story.clear(), g_drawn = g_skipped = 0;
+    }
 }
 
 void clear_uav(const ClearCmd& c) {
@@ -2524,6 +2633,7 @@ void run(const Command* c) {
         auto v = g_views[k.view];
         if (!v || !v->view) break;
         bool deep = c->op == Op::ClearDepth;
+        if (!deep && g_looks < kLooks) tell("clear %u (%ux%u f%u) %.3g %.3g %.3g %.3g", v->is.resource, v->width, v->height, v->is.format, k.f[0], k.f[1], k.f[2], k.f[3]);
         if (g_rec.rendering) {  // a target of the rendering that is on can be cleared there
             VkClearAttachment a{};
             bool here = deep && x.targets.depth == k.view;
