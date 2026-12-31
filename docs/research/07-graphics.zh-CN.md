@@ -77,7 +77,7 @@ Escape（类型 0），第一个 u32 是编号：
 ## 4. 显示时钟
 
 刷新按性能计数器计算，每秒 60 次，除非 `POCKETNT_REFRESH_RATE` 给出 30 到 240 之间的另一个数（别的值不起作用），第 n 次在
-`n * 10^7 / rate`。App 传的是设置“屏幕刷新率”的值；“自动”是手机屏幕在当前分辨率下最快的模式。dwmcore 用
+`n * 10^7 / rate`。App 传的是设置“屏幕刷新率”的值；“自动”在 Start 由显卡画时是手机屏幕在当前分辨率下最快的模式，否则是 60 Hz（13.11 节）。dwmcore 用
 `SetSyncRefreshCountWaitTarget` 说明等哪一次刷新，时钟线程只在那一刻醒来，所以空闲时没有定时唤醒。一次翻转从下一次刷新起才算“已显示”，
 统计按此回答。
 
@@ -489,7 +489,7 @@ pntgpu 在这里不启动。AHardwareBuffer 可以在两个进程间 mmap，但�
 
 ### 13.13 Start 用 GPU 驱动，dwm 留在 WARP（调试盘）
 
-默认关闭；`POCKETNT_GPU=1` 打开，只对 `C:\PROGRAMS\Start\StartHost.exe` 有效（按完整路径判断，别处同名的程序不算）。代码是我们自己的，不改微软的文件：
+内核自己默认关闭，App 除非用户关掉都会打开（0.8.0 之后的版本起）；`POCKETNT_GPU=1` 打开，只对 `C:\PROGRAMS\Start\StartHost.exe` 有效（按完整路径判断，别处同名的程序不算）。代码是我们自己的，不改微软的文件：
 
 - `pntd3d.dll`（`driver/umd`）：Windows 程序里的 Direct3D 11 用户态驱动（32 位程序的见第 13.19 节），只导入 kernelbase.dll 和 ntdll.dll；
 - `pntgpu`（`driver/gpu`）：Android 进程，执行 Vulkan；每个用 GPU 的程序一个，随最后一个设备结束；
@@ -744,7 +744,7 @@ Android 怎么数【源码：`PhantomProcessList.java`，android16-release】：
 - 所有程序共用一个 pntgpu：全局状态要改成每个程序一份，一次驱动崩溃会让所有程序同时丢失设备。
 - `isolatedProcess`：【推断】这样的进程不许打开 GPU 设备。
 
-决定（12 月 27 日）：现在不做。应用 0.6.1 起先引导用户解除 Android 的限制，GPU 默认关闭，内存代价没有量过。
+决定（12 月 27 日）：现在不做。应用 0.6.1 起先引导用户解除 Android 的限制，GPU 默认关闭（0.8.0 之后的版本起默认打开），内存代价没有量过。
 
 ### 13.19 驱动给更多程序用：32 位程序、进程间的纹理、A8、保存的管线（2026-12-29）
 

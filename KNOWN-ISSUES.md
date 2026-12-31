@@ -34,8 +34,8 @@ State of 0.8.0. "Tested" means virtual machines with Android 12 and 16 unless a 
   Pixel, without falling behind, as Windows scales them in software. Windows' own stores a photo taken with the
   phone upright lying on its side, as Windows does not learn how the phone is held; Camera+ turns it. Windows' privacy switch for the camera stops
   ordinary apps, not ones that try to get around it.
-- **The GPU draws Start, and apps, only if you turn it on** (Settings → System). Of phones only a Pixel 10 (PowerVR) was tested with it; if
-  something looks wrong on yours, turn *Draw apps and DWM with the GPU* off and please report it.
+- **The GPU draws Start** unless you turn that off, **and apps only if you turn it on** (Settings → System). Of phones only a Pixel 10 (PowerVR) was tested with it; if
+  something looks wrong on yours, turn *Draw apps and DWM with the GPU* off, then *Draw Start with the GPU*, and please report it.
 - **ARM32 programs** start slower than ARM64 ones (3.9 s against 1.1 s for the same small app) and take about three times the memory.
 - **Vibration** has been tested in virtual machines, which have no motor: how strong it feels, and whether 35 ms is right for the navigation
   bar, only phones can show. A first version, with which everything vibrated for 35 ms, ran on a Nubia NX769J.

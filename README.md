@@ -59,7 +59,7 @@ calls from inside the app's sandbox.
 | **Apps of this project** | Calculator+, Photos+, Notes+, Clock+, Camera+ and Browser+: lightweight native ARM64 companion apps in [`apps/`](apps) |
 | **Your own apps** | Install `.appx`, `.appxbundle`, `.msix`, `.msixbundle`, `.xap`, `.cer`, and `.zip` packages for ARM64, ARM32, or Neutral — including **unsigned** and **debug-signed** builds — by tapping the file in Android, via **Settings → Files & Windows Apps → Install Windows App**, via the built-in **Web Device Portal**, or in Windows File Explorer |
 | **ARM32 programs** | Run with instruction translation ([dynarmic](kernel/third_party/dynarmic)), the only case where code is translated |
-| **Graphics** | Microsoft's compositor and Direct3D on its software renderer (WARP); Start can be drawn by the phone's GPU through Vulkan, off by default |
+| **Graphics** | Microsoft's compositor and Direct3D on its software renderer (WARP); Start is drawn by the phone's GPU through Vulkan where it can do that |
 | **Phone & files** | Touch, keys, network, sound, vibration, camera, battery, time zone; easy two-way Android ↔ Windows file transfer via **Settings → Files & Windows Apps → File Transfer**, Android's Share menu, Android's Files app, or the built-in **Web Device Portal** (`http://<ip>:8080`) |
 | **Image & updates** | The image is downloaded automatically, or imported from a local `.w10p` file; updates keep files and settings |
 | **Life cycle** | Runs on in the background, shuts down cleanly from its notification |

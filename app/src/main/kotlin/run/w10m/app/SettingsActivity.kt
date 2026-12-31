@@ -530,7 +530,10 @@ class SettingsActivity : Activity() {
             command(R.string.network_manage, 12) { openNetwork() }
             graphics = look.column().apply {
                 heading(R.string.settings_graphics)
-                toggle(R.string.gpu, R.string.gpu_about, session.windows.gpu) { session.windows.gpu = it }
+                toggle(R.string.gpu, R.string.gpu_about, session.windows.gpu) {
+                    session.windows.gpu = it
+                    updateRefreshLabel() // Auto depends on it
+                }
                 toggle(R.string.gpu_all_apps, R.string.gpu_all_apps_about, session.windows.gpuAllApps) { session.windows.gpuAllApps = it }
                 addView(look.text().apply {
                     setText(R.string.refresh_rate)
@@ -726,7 +729,7 @@ class SettingsActivity : Activity() {
         val maxHz = rates.maxOrNull() ?: 60
         session.displayMaxRefreshRate = maxHz
         val chosen = session.windows.refreshRate
-        val rate = if (chosen <= 0) getString(R.string.refresh_rate_auto_value, maxHz) else getString(R.string.refresh_rate_hz, chosen)
+        val rate = if (chosen <= 0) getString(R.string.refresh_rate_auto_value, session.windows.autoRefreshRate(maxHz)) else getString(R.string.refresh_rate_hz, chosen)
         refreshValue.text = "$rate\n${getString(R.string.gpu_about)}" // the kernel is told when it starts (Windows.startKernel)
     }
 
@@ -735,7 +738,7 @@ class SettingsActivity : Activity() {
         val maxHz = rates.maxOrNull() ?: 60
         val values = listOf(0) + rates
         val labels = values.map { hz ->
-            if (hz == 0) getString(R.string.refresh_rate_auto_value, maxHz) else getString(R.string.refresh_rate_hz, hz)
+            if (hz == 0) getString(R.string.refresh_rate_auto_value, session.windows.autoRefreshRate(maxHz)) else getString(R.string.refresh_rate_hz, hz)
         }.toTypedArray()
         val selected = values.indexOf(session.windows.refreshRate).coerceAtLeast(0)
         AlertDialog.Builder(this)

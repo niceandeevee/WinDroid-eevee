@@ -91,7 +91,7 @@ Fences: for type 3 the value is written directly in the structure; only type 5 (
 
 Refreshes are calculated from the performance counter, 60 per second unless `POCKETNT_REFRESH_RATE` names another number from 30 to
 240 (anything else changes nothing), the n-th one at `n * 10^7 / rate`. The app passes the rate of its setting "Display refresh
-rate"; "Auto" is the fastest mode of the phone's screen at its present size. dwmcore says with `SetSyncRefreshCountWaitTarget` which
+rate"; "Auto" is the fastest mode of the phone's screen at its present size if the GPU draws Start, else 60 Hz (section 13.11). dwmcore says with `SetSyncRefreshCountWaitTarget` which
 refresh it waits for, and the clock thread wakes up only at that moment, so there are no timed wake-ups when idle. A flip counts as
 "displayed" only from the next refresh on, and the statistics are answered accordingly.
 
@@ -593,7 +593,7 @@ There is no kernel32.dll on the phone (it is inside kernelbase.dll), so the prod
 
 ### 13.13 Start with the GPU driver, dwm stays on WARP (debug drive)
 
-Off by default; `POCKETNT_GPU=1` turns it on, and only for `C:\PROGRAMS\Start\StartHost.exe` (decided by the full path; a program
+The kernel leaves it off by itself, the app turns it on unless told not to (since the version after 0.8.0); `POCKETNT_GPU=1` turns it on, and only for `C:\PROGRAMS\Start\StartHost.exe` (decided by the full path; a program
 of the same name elsewhere does not count). The code is our own and does not change Microsoft's files:
 
 - `pntd3d.dll` (`driver/umd`): the Direct3D 11 user-mode driver inside the Windows program (32-bit ones: section 13.19); it imports only kernelbase.dll and
@@ -914,7 +914,7 @@ Not chosen:
 - `isolatedProcess`: [inferred] such a process may not open the GPU device.
 
 Decision (27 December): not done now. From 0.6.1 on the app first guides the user through lifting Android's limit; the GPU is off
-by default, and the cost in memory has not been measured.
+by default (on since the version after 0.8.0), and the cost in memory has not been measured.
 
 ### 13.19 The driver for more programs: 32-bit ones, textures between processes, A8, kept pipelines (2026-12-29)
 

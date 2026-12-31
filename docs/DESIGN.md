@@ -113,14 +113,15 @@ similar to Start, WARP needs 11 to 14 milliseconds and 53 to 64 milliseconds of 
 2.1 to 2.3 milliseconds and about 3.4 milliseconds of CPU time [measured; does not stand for the speed of a phone's GPU].
 The biggest unknown is whether a picture drawn by the driver can be opened by dwm's WARP; that is verified first. When the phone
 lacks Vulkan features it needs, the GPU process is killed or the device is lost, it falls back to WARP automatically;
-during first setup and installation the GPU process is not started (limit on the number of processes). Off by default; the app's
-log page has the switch "Draw Start with the GPU", which is passed to the kernel as `POCKETNT_GPU=1` at the next start.
+during first setup and installation the GPU process is not started (limit on the number of processes). On by default since the
+version after 0.8.0; the app's setting "Draw Start with the GPU" is passed to the kernel as `POCKETNT_GPU` at the next start.
 The virtual machine's GPU lacks three features (stream output, geometry shaders, clip distance) and strictly speaking does not
 reach Direct3D 11.0. Decision: let it through for StartHost.exe only, because none of the screens tried use them;
 if it ever does use one, creation fails, a log line is written and it falls back to WARP; it does not draw wrongly. Other programs
 must still have the full set of features.
-In the log, `[start] drawn by GPU <name>` or `[start] drawn by WARP, because …` says who draws Start. Until it has run on a real
-phone it stays off by default: the VM lacks `VK_KHR_external_memory_fd`, and the copy-free path has never run.
+In the log, `[start] drawn by GPU <name>` or `[start] drawn by WARP, because …` says who draws Start. Until it had run on a real
+phone it stayed off by default: the VM lacks `VK_KHR_external_memory_fd`, and the copy-free path has never run there. Of phones, only a
+Pixel 10 (PowerVR) has been tried; the project's owner decided to turn it on for everybody because of what WARP costs.
 An image that contains `pntd3d.dll` must not be combined with a kernel from before the merge of 2026-12-26 14:45 (all programs
 would switch to the GPU, with wrong colours), so the two are always released together, and the app always passes `POCKETNT_GPU`
 explicitly.
@@ -301,6 +302,8 @@ parameter is enough, and the APK grows by 68 MB.
 
 Every block is independent and has a SHA-256, every file has a CRC-32; after an interruption it can continue, and only when
 everything is complete is it renamed and becomes valid.
+A pack that the app downloads is checked while it is written (`RunningHash.kt`), and only what an earlier start of the app had written is
+read once more; before, the whole file was read again at the end.
 **First start interrupted**: when the drive has a registry journal but no "usable" mark, it is repaired from the pack's index:
 what is extra is deleted and what is missing is added, usually without unpacking (measured in the app: 0.6 seconds).
 **App updates**: "old pack, new pack, current state" are compared three ways and only files that the image has changed are

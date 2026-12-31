@@ -2,6 +2,13 @@
 
 Versions before 0.7.3 were never published; they are listed so that the numbers make sense.
 
+## Unreleased
+
+- **Start is drawn by the phone's GPU from the beginning**: before, that had to be turned on in Settings. Who has turned it off keeps it off. Without the
+  GPU, "Auto" for the refresh rate now means 60 Hz, as Start hardly gets more pictures at 120 Hz then and other programs take more of the processor.
+- **The setup is shorter**: a downloaded image is checked while it is written and not read once more at the end.
+- **Less work in the background**: programs start with fewer steps, wake the processor less while nothing happens, and 32-bit programs end sooner.
+
 ## 0.8.0
 
 - **The gear for the settings is in Windows' bar now, right of the search key**: it shows itself for 5 seconds at the start. Later, tap its

@@ -55,9 +55,12 @@ class Windows(private val context: Context) {
 
     private val choices = context.getSharedPreferences("choices", Context.MODE_PRIVATE)
 
-    /** Whether Start is drawn by the phone's GPU and not by the processor. Counts from the next start of Windows. */
+    /**
+     * Whether Start is drawn by the phone's GPU and not by the processor. Counts from the next start of Windows. On unless switched
+     * off: the kernel goes back to the processor by itself where the GPU lacks something or fails.
+     */
     var gpu: Boolean
-        get() = choices.getBoolean("gpu", false)
+        get() = choices.getBoolean("gpu", true)
         set(on) = choices.edit().putBoolean("gpu", on).apply()
 
     /** Also draw other Windows apps and DWM with the phone's GPU when [gpu] is enabled. */
@@ -65,7 +68,7 @@ class Windows(private val context: Context) {
         get() = choices.getBoolean("gpu_all_apps", false)
         set(on) = choices.edit().putBoolean("gpu_all_apps", on).apply()
 
-    /** Target display refresh rate in Hz; 0 means Auto (use the phone display's highest refresh rate). */
+    /** Target display refresh rate in Hz; 0 means Auto, see [autoRefreshRate]. */
     var refreshRate: Int
         get() = choices.getInt("refresh_rate", 0)
         set(hz) = choices.edit().putInt("refresh_rate", hz).apply()
@@ -101,11 +104,21 @@ class Windows(private val context: Context) {
         get() = choices.getBoolean("auto_compile_aot", false)
         set(on) = choices.edit().putBoolean("auto_compile_aot", on).apply()
 
+    /**
+     * The display's highest rate if the GPU draws Start, else 60 Hz: where the processor draws, Start hardly gets more pictures at
+     * 120 Hz, and other programs, which do, take up to twice the processor time (research/07-graphics.md, section 13.11). Whoever
+     * wants it nevertheless can choose the rate.
+     */
+    fun autoRefreshRate(displayMaxHz: Int): Int {
+        val maxHz = displayMaxHz.coerceIn(30, 240)
+        return if (gpu && gpuDriver()) maxHz else minOf(60, maxHz)
+    }
+
     /** Resolved refresh rate for Windows and Android's Surface, clamped to a safe range. */
     fun effectiveRefreshRate(displayMaxHz: Int): Int {
         val maxHz = displayMaxHz.coerceIn(30, 240)
         val chosen = refreshRate
-        return if (chosen in 30..240) minOf(chosen, maxHz) else maxHz
+        return if (chosen in 30..240) minOf(chosen, maxHz) else autoRefreshRate(maxHz)
     }
 
     /** Whether there is a choice: the driver is a file of ours on Windows' drive, and not every image has it. */
@@ -317,6 +330,7 @@ class Windows(private val context: Context) {
         var patient = false
         var attempt = 0
         var verifiedSha256: String? = null
+        val hash = RunningHash()
 
         while (true) {
             if (cancelled()) throw IOException("cancelled")
@@ -325,11 +339,11 @@ class Windows(private val context: Context) {
             val host = GitHubMirrors.hostOf(base)
             var officialNotFound = false
             val failure: IOException? = try {
-                when (fetchFromBase(base, giveUpIfSlow = !patient, cancelled = cancelled, progress = progress)) {
+                when (fetchFromBase(base, hash, giveUpIfSlow = !patient, cancelled = cancelled, progress = progress)) {
                     Fetched.WHOLE -> {
                         val expectedSha = fetchExpectedSha256(preferredBase = base, cancelled = cancelled)
                         if (expectedSha != null) {
-                            val actualSha = sha256Of(downloading, cancelled)
+                            val actualSha = hash.of(downloading, cancelled)
                             if (!actualSha.equals(expectedSha, ignoreCase = true)) {
                                 // Pieces from disagreeing proxies, or a proxy serving a stale/corrupt file: restart.
                                 downloading.delete()
@@ -400,6 +414,7 @@ class Windows(private val context: Context) {
 
     private fun fetchFromBase(
         base: String,
+        hash: RunningHash,
         giveUpIfSlow: Boolean,
         cancelled: () -> Boolean,
         progress: (DownloadProgress) -> Unit,
@@ -429,7 +444,7 @@ class Windows(private val context: Context) {
                     HttpURLConnection.HTTP_OK -> {
                         val total = conn.contentLengthLong.takeIf { it > 0L }
                         checkDownloadSpace(total)
-                        return streamToFile(conn, downloading, append = false, start = 0L, total = total, host = host, giveUpIfSlow = giveUpIfSlow, cancelled = cancelled, progress = progress)
+                        return streamToFile(conn, downloading, hash, append = false, start = 0L, total = total, host = host, giveUpIfSlow = giveUpIfSlow, cancelled = cancelled, progress = progress)
                     }
                     HttpURLConnection.HTTP_PARTIAL -> {
                         val parsed = parseContentRange(conn.getHeaderField("Content-Range"))
@@ -442,7 +457,7 @@ class Windows(private val context: Context) {
                             continue
                         }
                         checkDownloadSpace(total?.let { (it - resumeFrom).coerceAtLeast(0L) })
-                        return streamToFile(conn, downloading, append = true, start = resumeFrom, total = total, host = host, giveUpIfSlow = giveUpIfSlow, cancelled = cancelled, progress = progress)
+                        return streamToFile(conn, downloading, hash, append = true, start = resumeFrom, total = total, host = host, giveUpIfSlow = giveUpIfSlow, cancelled = cancelled, progress = progress)
                     }
                     416 -> { // Range Not Satisfiable
                         val total = parseContentRangeTotal(conn.getHeaderField("Content-Range"))
@@ -477,6 +492,7 @@ class Windows(private val context: Context) {
     private fun streamToFile(
         conn: HttpURLConnection,
         dest: File,
+        hash: RunningHash,
         append: Boolean,
         start: Long,
         total: Long?,
@@ -503,6 +519,7 @@ class Windows(private val context: Context) {
                     val n = input.read(buf)
                     if (n < 0) break
                     out.write(buf, 0, n)
+                    hash.wrote(done, buf, n)
                     done += n
                     windowBytes += n
                     speedBytes += n
