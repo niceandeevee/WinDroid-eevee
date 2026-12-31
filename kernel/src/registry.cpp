@@ -2193,6 +2193,8 @@ static void count_triggers(const std::u16string& service) {
     }
 }
 
+bool registry_is_here() { return g_root != nullptr; }
+
 void registry_init(const std::string& root) {
     std::lock_guard lk(registry_mutex());
     const u64 begin = system_time_100ns();

@@ -39,6 +39,7 @@
 #include "bptc.hpp"
 #include "dxbc.hpp"
 #include "formats.hpp"
+#include "s3tc.hpp"
 
 using namespace gpu;
 
@@ -84,6 +85,14 @@ void wake(volatile u32* at) { syscall(SYS_futex, at, FUTEX_WAKE, INT32_MAX, null
         if (VkResult r_ = (x); r_ != VK_SUCCESS) die(#x, r_); \
     } while (0)
 
+// The program has asked for something that this GPU lacks. The kernel knows these words (win32k/gpu.cpp): it does not count
+// this as a loss, and lets WARP draw for the rest of the session.
+[[noreturn]] void unfit(const char* what) {
+    char s[sizeof Header{}.why];
+    snprintf(s, sizeof s, "it needs %s, which this GPU lacks", what);
+    die(s);
+}
+
 // ---- the device ----
 
 VkInstance g_instance;
@@ -100,6 +109,7 @@ PFN_vkCmdBindTransformFeedbackBuffersEXT p_bind_xfb;
 PFN_vkCmdBeginTransformFeedbackEXT p_begin_xfb;
 PFN_vkCmdEndTransformFeedbackEXT p_end_xfb;
 PFN_vkCmdDrawIndirectByteCountEXT p_draw_xfb;
+bool g_dual_source = true, g_each_blend = true, g_viewports = true, g_wires = true;  // a program that uses one that is not there: unfit()
 bool g_divisor = false, g_null = false, g_cube_arrays = false;
 std::string g_lacks, g_lacks_more;  // of what Direct3D 11.0 has to have: all, and what no program can do without
 
@@ -117,6 +127,15 @@ u32 memory_type(u32 bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags avoi
     u32 t = find_memory_type(bits, want, avoid);
     if (t == UINT32_MAX) die("no such memory");
     return t;
+}
+
+// POCKETNT_GPU_WITHOUT, for tests: a GPU that lacks these, as some phones do.
+void without(VkPhysicalDeviceFeatures& f) {
+    const char* v = getenv("POCKETNT_GPU_WITHOUT");
+    if (!v) return;
+    for (auto [name, has] : {std::pair{"dual", &f.dualSrcBlend}, {"each", &f.independentBlend}, {"viewports", &f.multiViewport}, {"wires", &f.fillModeNonSolid},
+                             {"clips", &f.shaderClipDistance}, {"bc", &f.textureCompressionBC}})
+        if (strstr(v, name)) *has = VK_FALSE;
 }
 
 void init_device() {
@@ -190,20 +209,23 @@ void init_device() {
     if (const char* v = getenv("POCKETNT_GPU_TEXELS")) g_texels = std::min(g_texels, u32(std::max(1, atoi(v))));  // the same
     if (!v13.dynamicRendering) die("no dynamic rendering");
     if (!g_null) log("[gpu] no null descriptors: small objects take the place of what is not bound");
-    // Feature level 11.0 is all or nothing: a program that is told of it may use everything in it.
-    auto need = [](bool have, const char* what, u32 bit = 0) {
+    without(f.features);
+    // Feature level 11.0 is all or nothing: a program that is told of it may use everything in it. `noticed`: we see it
+    // ourselves when a program uses this; what has a bit, the driver sees (driver/umd).
+    auto need = [](bool have, const char* what, u32 bit = 0, bool noticed = false) {
         if (have) return;
         g_lacks += (g_lacks.empty() ? "" : ", ") + std::string(what);
         g_header->lacks |= bit;
-        if (!bit) g_lacks_more += (g_lacks_more.empty() ? "" : ", ") + std::string(what);
+        if (!bit && !noticed) g_lacks_more += (g_lacks_more.empty() ? "" : ", ") + std::string(what);
     };
     need(has_xfb && xfb.transformFeedback && g_stream_queries, "stream output", LacksStreamOut);
     need(f.features.geometryShader, "geometry shaders", LacksGeometry);
     need(f.features.tessellationShader, "tessellation");
-    need(f.features.independentBlend && f.features.dualSrcBlend, "blending of its kinds");
-    need(f.features.multiViewport, "several viewports");
+    need(g_dual_source = f.features.dualSrcBlend, "blending with two sources", 0, true);
+    need(g_each_blend = f.features.independentBlend, "blending of each target", 0, true);
+    need(g_viewports = f.features.multiViewport, "several viewports", 0, true);
     need(f.features.imageCubeArray, "arrays of cubes");
-    need(f.features.fillModeNonSolid, "wire frames");
+    need(g_wires = f.features.fillModeNonSolid, "wire frames", 0, true);
     need(f.features.depthClamp && f.features.depthBiasClamp, "depth clamping");
     need(f.features.fragmentStoresAndAtomics, "unordered access in pixel shaders");
     need(f.features.shaderClipDistance && f.features.shaderCullDistance, "clip distances", LacksClips);
@@ -250,6 +272,12 @@ void init_device() {
     VkFormatProperties bc7;
     vkGetPhysicalDeviceFormatProperties(g_physical, VK_FORMAT_BC7_UNORM_BLOCK, &bc7);
     g_decode_bptc = !(bc7.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT);
+    for (VkFormat x : {VK_FORMAT_BC1_RGBA_UNORM_BLOCK, VK_FORMAT_BC2_UNORM_BLOCK, VK_FORMAT_BC3_UNORM_BLOCK, VK_FORMAT_BC4_UNORM_BLOCK, VK_FORMAT_BC5_UNORM_BLOCK}) {
+        VkFormatProperties bc;
+        vkGetPhysicalDeviceFormatProperties(g_physical, x, &bc);
+        g_decode_s3tc |= !(bc.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) || !f.features.textureCompressionBC;
+    }
+    g_decode_bptc |= g_decode_s3tc;  // without the feature none of them may be used
     g_emulate_a8 = !g_has_maintenance5;
     for (u32 i = 1; i < 132; ++i) {
         Format x = format_of(i);
@@ -807,6 +835,7 @@ Variant* variant(Shader& s, dxbc::Key& key) {
     if (s.stage == dxbc::Stage::Compute) uses("compute shaders");
     if (!s.so.empty()) uses("stream output");
     if (v->info.clips) uses("clip distances");
+    if (v->info.viewports && !g_viewports) unfit("several viewports");
     for (auto& x : v->info.slots) if (x.binding >= dxbc::kUavs) uses("unordered access");
     VkShaderModuleCreateInfo mi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, nullptr, 0, spirv.size() * 4, spirv.data()};
     VK(vkCreateShaderModule(g_dev, &mi, nullptr, &v->module));
@@ -1038,6 +1067,7 @@ Pipeline make_pipeline(const PipelineKey& k) {
     VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
     VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
     rs.depthClampEnable = !k.clip;
+    if (k.fill == 2 && !g_wires) unfit("wire frames");
     rs.polygonMode = k.fill == 2 ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL;
     rs.depthBiasEnable = k.bias;
     rs.lineWidth = 1;
@@ -1061,6 +1091,21 @@ Pipeline make_pipeline(const PipelineKey& k) {
         }
         at[i] = {b.enable, blend_factor(b.src, false), blend_factor(b.dst, false), kOps[b.op % 6], blend_factor(b.src_alpha, true), blend_factor(b.dst_alpha, true),
                  kOps[b.op_alpha % 6], b.mask & 0xF};
+    }
+    if (!g_dual_source)
+        for (auto& a : at)
+            for (VkBlendFactor* f : {&a.srcColorBlendFactor, &a.dstColorBlendFactor, &a.srcAlphaBlendFactor, &a.dstAlphaBlendFactor})
+                if (*f >= VK_BLEND_FACTOR_SRC1_COLOR) {
+                    if (a.blendEnable) unfit("blending with two sources");
+                    *f = VK_BLEND_FACTOR_ONE;  // it does not blend, but Vulkan wants no such name even then
+                }
+    if (!g_each_blend) {  // then all have to be the same, those that are not there, too
+        const VkPipelineColorBlendAttachmentState* one = nullptr;
+        for (u32 i = 0; i < colors; ++i)
+            if (k.color[i] && !one) one = &at[i];
+            else if (k.color[i] && memcmp(one, &at[i], sizeof *one)) unfit("blending of each target");
+        for (u32 i = 0; i < colors; ++i)
+            if (!k.color[i]) at[i] = *one;
     }
     VkPipelineColorBlendStateCreateInfo cb{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
     cb.attachmentCount = colors;
@@ -1600,6 +1645,7 @@ bool prepare_pipeline() {
     key[0].alpha_uavs = alpha_uavs(x.targets.uav, x.targets.uav_start, x.targets.uav_count);
     if (blend && k.blend[0].enable)
         for (u32 f : {k.blend[0].src, k.blend[0].dst, k.blend[0].src_alpha, k.blend[0].dst_alpha}) key[0].dual_source |= f >= 16;
+    if (key[0].dual_source && !g_dual_source) unfit("blending with two sources");  // before a shader is made for it
     if (auto* v = g_views.get(x.targets.depth); v && v->view) {
         k.depth = v->format;
         if (v->image->aspects() & VK_IMAGE_ASPECT_STENCIL_BIT) k.stencil = v->format;
@@ -1640,7 +1686,7 @@ void set_state() {
     auto& x = *g_ctx;
     VkViewport v[16];
     VkRect2D r[16];
-    u32 n = std::clamp(x.viewports.count, 1u, 16u);
+    u32 n = std::clamp(x.viewports.count, 1u, g_viewports ? 16u : 1u);  // without a shader that chooses, the first counts
     auto* raster = g_rasters.get(x.raster);
     for (u32 i = 0; i < n; ++i) {
         auto* f = x.viewports.v[i];  // x, y, width, height, near, far; y grows the other way
@@ -1867,7 +1913,10 @@ std::pair<VkBuffer, void*> scratch(u64 size) {
 }
 
 void upload_decoded(const TransferCmd& k, const Image& im) {
-    u32 texel = im.format.decode == 7 ? 4 : 8, bw = (k.w + 3) / 4, bh = (k.h + 3) / 4, row = bw * 4 * texel;
+    const int kind = im.format.decode;
+    const u32 block = im.format.bytes;
+    const bool is_signed = im.is.format == 81 || im.is.format == 84 || im.is.format == 96;
+    u32 texel = kind <= 5 ? s3tc::texel_bytes(kind) : kind == 7 ? 4 : 8, bw = (k.w + 3) / 4, bh = (k.h + 3) / 4, row = bw * 4 * texel;
     auto [buffer, p] = scratch(u64(row) * bh * 4 * k.d);
     auto* to = static_cast<u8*>(p);
     std::vector<u8> line(k.row_pitch);
@@ -1875,12 +1924,12 @@ void upload_decoded(const TransferCmd& k, const Image& im) {
         for (u32 y = 0; y < bh; ++y) {
             memcpy(line.data(), g_arenas[k.at.arena].map + k.at.offset + u64(z) * k.slice_pitch + u64(y) * k.row_pitch, line.size());
             for (u32 x = 0; x < bw; ++x) {
-                u8 a[16][4];
-                u16 h[16][4];
-                if (texel == 4) bptc::decode_bc7(&line[x * 16], a);
-                else bptc::decode_bc6h(&line[x * 16], im.is.format == 96, h);
-                for (u32 i = 0; i < 4; ++i)
-                    memcpy(to + (u64(z) * bh * 4 + y * 4 + i) * row + x * 4 * texel, texel == 4 ? static_cast<void*>(a[i * 4]) : h[i * 4], 4 * texel);
+                alignas(8) u8 t[16 * 8];
+                const u8* from = &line[x * block];
+                if (kind <= 5) s3tc::decode(kind, is_signed, from, t);
+                else if (kind == 7) bptc::decode_bc7(from, reinterpret_cast<u8(*)[4]>(t));
+                else bptc::decode_bc6h(from, is_signed, reinterpret_cast<u16(*)[4]>(t));
+                for (u32 i = 0; i < 4; ++i) memcpy(to + (u64(z) * bh * 4 + y * 4 + i) * row + x * 4 * texel, t + i * 4 * texel, 4 * texel);
             }
         }
     VkBufferImageCopy r{};
@@ -1888,7 +1937,9 @@ void upload_decoded(const TransferCmd& k, const Image& im) {
     r.bufferImageHeight = bh * 4;
     r.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, k.mip, k.layer, 1};
     r.imageOffset = {int(k.x), int(k.y), int(k.z)};
-    r.imageExtent = {k.w, k.h, k.d};
+    // A box of whole blocks may go past the edge of a level whose size is no multiple of 4.
+    r.imageExtent = {std::min(k.w, im.width(k.mip) - std::min(k.x, im.width(k.mip))), std::min(k.h, im.height(k.mip) - std::min(k.y, im.height(k.mip))), k.d};
+    if (!r.imageExtent.width || !r.imageExtent.height) return;
     vkCmdCopyBufferToImage(g_cmd, buffer, im.image, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
 }
 
@@ -2327,6 +2378,12 @@ void run(const Command* c) {
         if (!to || !from) break;
         outside();
         VkImageCopy r{{from->aspects(), k.from_mip, k.from_layer, 1}, {int(k.fx), int(k.fy), int(k.fz)}, {to->aspects(), k.to_mip, k.to_layer, 1}, {int(k.x), int(k.y), int(k.z)}, {k.w, k.h, k.d}};
+        if (to->format.decode && from->format.decode) {  // whole blocks, as in upload_decoded
+            auto left = [](u32 size, u32 at) { return size - std::min(size, at); };
+            r.extent.width = std::min({k.w, left(to->width(k.to_mip), k.x), left(from->width(k.from_mip), k.fx)});
+            r.extent.height = std::min({k.h, left(to->height(k.to_mip), k.y), left(from->height(k.from_mip), k.fy)});
+            if (!r.extent.width || !r.extent.height) break;
+        }
         auto meet = [](u32 a, u32 b, u32 n) { return a < b + n && b < a + n; };
         VkImage source = from->image;
         if (to == from && k.to_mip == k.from_mip && k.to_layer == k.from_layer && meet(k.x, k.fx, k.w) && meet(k.y, k.fy, k.h) && meet(k.z, k.fz, k.d)) {
@@ -2707,7 +2764,7 @@ bool draws_and_shares() {
 
 // Before anybody relies on it. Both ways of sharing memory are tried, the GPU's own memory first, unless
 // POCKETNT_GPU_MEMORY=copy. What Direct3D 11.0 needs and is not there ends it. An exempt program (the kernel says which)
-// may go without what Lack names; POCKETNT_GPU_LACKS=ok, for tests, lets every program go without anything.
+// may go without what Lack names and without what we notice (unfit()); POCKETNT_GPU_LACKS=ok, for tests, lets every program go without anything.
 void self_test() {
     init_device();
     const char* way = getenv("POCKETNT_GPU_MEMORY");

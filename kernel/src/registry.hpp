@@ -98,6 +98,7 @@ private:
 };
 
 void registry_init(const std::string& root);
+bool registry_is_here();  // not in the session's host, which runs no program and never loads it
 // What has been changed so far is on the disk after this. It outlives the session without: the journal is written as
 // changes happen, and what a process has written stays when it is killed.
 bool registry_flush();

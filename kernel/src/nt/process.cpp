@@ -660,7 +660,8 @@ NTSYS(NtTerminateProcess) {
             bt += b;
             fp = *gp<u64>(fp);
         }
-        logf("[process] terminating with 0x%x from%s", status, bt.c_str());
+        const std::u16string& path = process().image_path;
+        logf("[process] %s: terminating with 0x%x from%s", narrow(path.substr(path.rfind(u'\\') + 1)).c_str(), status, bt.c_str());
     }
     if (h == 0) {
         // Ends every other thread; the caller goes on to run DLL detach and exit.

@@ -27,7 +27,8 @@ State of 0.8.0. "Tested" means virtual machines with Android 12 and 16 unless a 
 
 ## Windows
 
-- **Calls and SMS** (Settings > System > *Use the phone in Windows*, off at first) have not been tried on any phone, nor in Windows itself. If Windows restarts again
+- **Calls and SMS** (Settings > System > *Use the phone in Windows*, off at first) have been tried on one phone only, where Windows crashed when it heard of the SIM card. That is repaired, but no call or message has gone
+  through Windows yet. If Windows restarts again
   and again with it, turn it off. Windows' buttons for the speaker and the microphone do nothing during a call; those in the notification do. The phone and
   Windows may ring at the same time. There is no MMS.
 - **Sound** starts with the second start of Windows; the app says so after the first setup. Recording works since 0.8.0; Android asks for

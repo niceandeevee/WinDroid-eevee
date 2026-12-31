@@ -209,7 +209,9 @@ void line_of_phone(std::istringstream& in) {
                 }
             }).detach();
     }
-    PN_INFO("[phone] %s, network %u, signal %u", now.card ? "a card" : "no card", now.network, now.bars);
+    // Always in the log, as it says whether Windows can have calls at all. Not for every change of the signal.
+    if (first) logf("[phone] %s, network %u, signal %u", now.card ? "a card" : "no card", now.network, now.bars);
+    else PN_INFO("[phone] signal %u", now.bars);
     if (first) publish_line(now);
     publish_signal(now);
 }
@@ -311,7 +313,7 @@ bool telephony_on() {
 }
 
 void telephony_init() {
-    if (telephony_on()) return;
+    if (telephony_on()) return logf("[phone] Windows has the phone in this session");
     // The drive keeps the lines of the last session that had one. Without a radio nobody else takes them back.
     if (wnf_has_data(kLines)) publish(kLines, Lines{});
 }

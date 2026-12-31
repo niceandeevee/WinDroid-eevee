@@ -88,7 +88,8 @@ std::u16string value_name(u64 name) {
 
 // Writes down what the state holds now, if that is to outlive a restart. An empty one is not there.
 void keep_data(u64 name) {
-    if (!keeps_data(name)) return;
+    // The session's host has no registry. What it publishes (the lines of nt/telephony.cpp) the phone tells anew in every session.
+    if (!keeps_data(name) || !registry_is_here()) return;
     RegistryLock lk;
     std::vector<u8> v(4);
     {

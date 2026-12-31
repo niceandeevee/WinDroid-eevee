@@ -48,8 +48,22 @@ struct Session {  // for all programs
     std::atomic<bool> verified{false};
     std::atomic<bool> use_copy{false};
     char why[200] = {};  // unfit
+    std::atomic<bool> apps_unfit{false};  // for all programs but Start, which may do without more
 };
 Session& session() { return shared_state<Session>(SLOT_GPU); }
+
+// From now on WARP draws in this session. Not in Start if another program could not begin: that one has to have all of
+// Direct3D 11.0, and Start finds out for itself.
+void give_up(const std::string& why, bool at_start = false) {
+    Session& s = session();
+    if (at_start && !is_start()) {
+        if (!s.unfit && !s.apps_unfit.exchange(true)) logf("[gpu] the phone's GPU does not draw apps in this session: %s", why.c_str());
+        return;
+    }
+    if (s.unfit) return;
+    std::snprintf(s.why, sizeof s.why, "%s", why.c_str());
+    if (!s.unfit.exchange(true)) logf("[gpu] the phone's GPU is not used any more in this session: %s", why.c_str());
+}
 
 struct Link {  // to one Vulkan process
     int sock = -1, pid = -1;
@@ -69,8 +83,12 @@ struct Link {  // to one Vulkan process
     bool alive() {
         pollfd p{sock, 0, 0};
         if (!header->lost && poll(&p, 1, 0) > 0 && (p.revents & (POLLHUP | POLLERR))) header->lost = 1;
-        if (header->lost && !std::exchange(counted, true))
-            logf("[gpu] the Vulkan process has ended: loss %u of this session", ++session().losses);
+        if (header->lost && !std::exchange(counted, true)) {
+            const std::string why(header->why, strnlen(header->why, sizeof header->why));
+            // The program has asked for something this GPU lacks (unfit() in driver/gpu/server.cpp): it would again.
+            if (why.starts_with("it needs ")) give_up(why);
+            else logf("[gpu] the Vulkan process has ended: loss %u of this session", ++session().losses);
+        }
         return !header->lost;
     }
 };
@@ -78,14 +96,6 @@ std::mutex g_mu;
 std::map<u32, std::shared_ptr<Link>> g_links;
 u32 g_last = 0;
 std::shared_ptr<Link> g_first;  // made to find out whether the GPU is fit; the first driver that connects takes it
-
-// From now on WARP draws in this session.
-void give_up(const std::string& why) {
-    Session& s = session();
-    if (s.unfit) return;
-    std::snprintf(s.why, sizeof s.why, "%s", why.c_str());
-    if (!s.unfit.exchange(true)) logf("[gpu] the phone's GPU is not used any more in this session: %s", why.c_str());
-}
 
 std::shared_ptr<Link> find_link(u32 n) {
     std::lock_guard lk(g_mu);
@@ -159,7 +169,7 @@ NTSTATUS connect(Escape& e) {
     auto l = std::exchange(g_first, nullptr);
     std::string why;
     if (!l || !l->alive()) l = start(why);
-    if (!l) return give_up(why), st::UNSUCCESSFUL;
+    if (!l) return give_up(why, true), st::UNSUCCESSFUL;
     if (is_start()) {
         logf("[start] drawn by GPU %.*s", static_cast<int>(sizeof l->header->name), l->header->name);
     } else {
@@ -220,9 +230,9 @@ bool gpu_fit() {
     for (auto& [n, l] : g_links)
         if (l->alive()) first = false;
     if (g_first && !g_first->alive()) g_first = nullptr, first = true;
-    if (s.unfit || s.losses >= kLosses) return false;
+    if (s.unfit || s.losses >= kLosses || (s.apps_unfit && !is_start())) return false;
     std::string why;
-    if (first && !(g_first = start(why))) return give_up(why), false;
+    if (first && !(g_first = start(why))) return give_up(why, true), false;
     return true;
 }
 

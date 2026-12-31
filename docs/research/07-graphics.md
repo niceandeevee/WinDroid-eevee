@@ -1016,3 +1016,25 @@ five rounds after that. The cause is not known; section 13.19 has the same of ol
 
 **Still so:** deleting some 40 photos at once in File Explorer made Windows stand still for about a minute on the Pixel, with three
 processes busy and the clock going on. Not compared with WARP or an older version.
+
+### 13.21 GPUs with fewer features than Direct3D 11.0 (after 0.8.0, 2026-12-31)
+
+A user's phone (6 GB, model not known) drew Start with WARP. Its log named the reasons: no blending "of its kinds", one viewport, no wire frames, no clip
+distances, and none of the formats 70 to 84 (BC1 to BC5). [observed] It also has neither `VK_EXT_robustness2` nor memory that can be exported.
+Start uses only vertex and pixel shaders (section 13.13), so most of that is refused for nothing.
+
+- **BC1 to BC5** are unpacked on their way to the image (`driver/gpu/s3tc.cpp`), as BC6H and BC7 were before. So they are not lacking any more, for any program.
+  BC4 and BC5 have 8 bits a channel then. An image of a format without a type (79, 82, 94) counts as one without a sign, as nobody has said yet how it will be seen.
+- **Blending with two sources, blending that differs between targets, several viewports, wire frames**: Start gets the driver without them, as
+  before without geometry shaders, stream output and clip distances. pntd3d.dll does not look for these; pntgpu sees it when a draw needs one, and ends with "it needs ...,
+  which this GPU lacks" (`unfit()` in `server.cpp`). The kernel does not count that as a loss: WARP draws for the rest of the session, and the log names the feature.
+  Several viewports without a shader that chooses one are no use of them: the first counts.
+- **Other programs** still have to have all of Direct3D 11.0. When one is refused at its start, that is for the programs other than Start (`apps_unfit`); before,
+  "Draw apps and DWM with the GPU" took the GPU from Start, too.
+
+**Tried** [measured, PC, pntgpu built for x86 with the address and undefined behaviour sanitizers, on Mesa's software Vulkan, driven through its ring]:
+14 block formats, 60x36 with 6 levels and a copy to an image of 30x18, unpacked here and by Mesa: the unpacked texels are within one level of 255 of Pillow's, or of the
+specification's own formula for the two with a sign. Each missing feature ends in the words above when it is used, and draws the same picture as with the feature when it is not.
+Vulkan's validation layer has nothing to say. `POCKETNT_GPU_WITHOUT=bc,dual,each,viewports,wires,clips` takes these from any GPU, for tests.
+
+**Not tested:** such a phone, and whether Start ever blends with two sources. If it does, the log will say so.

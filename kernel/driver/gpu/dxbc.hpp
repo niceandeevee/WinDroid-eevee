@@ -62,7 +62,7 @@ struct Info {
     u32 inputs = 0, outputs = 0;  // registers, one bit each
     u32 gs_input = 0;             // vertices of an input primitive
     u32 control_points = 0;       // hull shader: output control points
-    bool writes_depth = false, has_discard = false, clips = false;
+    bool writes_depth = false, has_discard = false, clips = false, viewports = false;
     u32 group[3] = {};
 };
 

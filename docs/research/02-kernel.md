@@ -2264,7 +2264,7 @@ None of these was measured on a phone. What was measured, was measured with the 
 
 ## 29. Calls and messages (nt/ril.cpp, nt/telephony.cpp, nt/ril_wire.hpp; since the version after 0.8.0)
 
-**None of this has run on a phone or in Windows yet.** What the libraries do was read from Microsoft's public files of build 17763 for x64, with
+**On a phone it has so far only got as far as the card** (a crash, below); no call or message has gone through Windows yet. What the libraries do was read from Microsoft's public files of build 17763 for x64, with
 their symbols; the phone has 15254 for ARM64. The device was tried only against a stand-in for `rilproxy.dll` on a PC (below).
 
 It is off until the user turns it on in Settings > System, and then counts from the next start of Windows (`POCKETNT_TELEPHONY=1`). PhoneSvc runs
@@ -2294,6 +2294,9 @@ device; the kernel is that device, and hands on what is wanted to the app, and A
 - **Android's side**: `PhoneService` is Android's `InCallService`, for which the app has to be the phone's app for calls. While the user is not in front of Windows,
   `CallActivity` shows the call. The notification can always answer it and end it, and has the speaker and the microphone, for Windows' own two buttons for these are
   not connected.
+- **The app's lines arrive in the session's host**, a process that runs no program and never loads the registry. The state of the configured lines is one whose data
+  the drive keeps, and writing it down ended the host, and with it all of Windows, on the first phone that had a card [observed in a user's log, 2026-12-31; the
+  same with the real `wnf.cpp` on a PC]. In a process without the registry `keep_data` now leaves it out: the app says the line anew in every session.
 - Not there: mobile data (Windows has Android's connection anyway), MMS, USSD answers, the card's PIN and address book, call forwarding, video calls.
 
 Tried with the two files compiled for a PC between made-up ends [measured, PC, with the address and undefined behaviour sanitizers]: 62 checks with a phone and 7
