@@ -8,7 +8,7 @@ Reports from real phones help most: which phone, which Android, how far Windows 
 - Match the code around it. Comments say why, not what.
 - A system call without an implementation reports itself in the log and fails; it never pretends to have worked.
 - Kernel changes come with a test in `kernel/tests` if a small Windows program can show the difference.
-- Texts that users see exist in English and Simplified Chinese (`app/src/main/res/values`, `values-zh-rCN`).
+- Texts that users see are in English, in `app/src/main/res/values`.
 
 ## Before a pull request
 

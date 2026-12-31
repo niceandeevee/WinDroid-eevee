@@ -1938,7 +1938,6 @@ static void mount_all() {
     set_sz(text, u"FriendlyTypeName", u"@%SystemRoot%\\system32\\notepad.exe,-469", reg::REG_EXPAND_SZ);
 
     // Every file can go to Android's programs, from its menu. What no program here opens goes there right away.
-    const bool chinese = g_config.lcid == 0x804;
     auto to_android = [&](RegNode& type, const char16_t* key, const char16_t* verb, const char16_t* title) -> RegNode& {
         RegNode& shell = ensure(type, u"shell", false);
         RegNode& v = ensure(shell, key, false);
@@ -1948,8 +1947,8 @@ static void mount_all() {
         return shell;
     };
     RegNode& all = ensure(*classes, u"*", false);
-    to_android(all, u"PocketNT.Open", u"open", chinese ? u"用 Android 应用打开" : u"Open in Android");
-    to_android(all, u"PocketNT.Share", u"share", chinese ? u"用 Android 分享" : u"Share with Android");
+    to_android(all, u"PocketNT.Open", u"open", u"Open in Android");
+    to_android(all, u"PocketNT.Share", u"share", u"Share with Android");
     set_sz(to_android(ensure(*classes, u"Unknown", false), u"PocketNT.Open", u"open", nullptr), u"", u"PocketNT.Open");
     // Without Edge, Android's browser has the web's pages.
     if (access(path_on_c(u"\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe").c_str(), F_OK) != 0)

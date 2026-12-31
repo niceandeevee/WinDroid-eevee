@@ -64,7 +64,7 @@ Review the whole diff. Look for what goes wrong in use, above all:
   path; state shared between processes; the end of a thread or process in the middle of an operation; signal handlers that do what is not
   allowed there; files that can be left half written.
 - **App (Kotlin):** the life cycle of activity and service, work on the main thread, permissions and exported components, paths and names
-  from other apps, texts missing in English or Simplified Chinese (`values`, `values-zh-rCN`).
+  from other apps, texts that are not in `values`.
 - **Network services of the app:** who can reach them, and what they can then do.
 - **Rust and scripts:** panics on damaged input, paths that lead out of the folder, quoting.
 - **Docs:** `README`, `docs/DESIGN` and `docs/research` have a Chinese version; both change together.
