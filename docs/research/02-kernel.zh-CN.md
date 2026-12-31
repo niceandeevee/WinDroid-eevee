@@ -462,7 +462,7 @@ setup.exe 被杀、崩溃或者会话中断，就没有 `POCKETNT.APPS`；服务
 | BITS | 有任务时自己改成自动启动；`com.exe` 跑过之后表里会出现 “auto 1077” |
 | 任务计划起来后 | 自动启动 PhoneProvisioner.exe、DataMigrationManager.exe、`C:\test\netlogctl.exe`、WinsockSec.exe、SecTask.exe |
 | lsass 对会话 1 要令牌 | 没有处理，目前没有后果 |
-| PhoneSvc | 没有调制解调器也能运行，而且**必须运行**：PhoneOm.dll 无限期等待它发布的 WNF 状态 1188063DA3BC3875，禁用时 oobe 的许可页卡死、按钮是灰的【实测】。电话功能本身没有检查 |
+| PhoneSvc | 没有调制解调器也能运行，而且**必须运行**：PhoneOm.dll 无限期等待它发布的 WNF 状态 1188063DA3BC3875，禁用时 oobe 的许可页卡死、按钮是灰的【实测】。电话本身见第 29 节 |
 | AudioEndpointBuilder、Wcmsvc、CDPSvc、WLID2MSA | 不能运行，没有分析（不在 Start 的路径上） |
 
 RUNNING 只表示服务报告已启动。
@@ -786,7 +786,7 @@ SQLite、ESE 假设的次序因此成立。应用安装中断后的问题不是�
 
 ## 17. Android 提供的状态：电池、网络、时区、Wi-Fi
 
-App 用四种行告诉内核，经过与触摸相同的通道（08-input.md）；格式在 `src/phone.hpp`：
+App 用下面几种行告诉内核，经过与触摸相同的通道（08-input.md）；格式在 `src/phone.hpp`：
 
 | 行 | 内容 |
 |---|---|
@@ -794,6 +794,7 @@ App 用四种行告诉内核，经过与触摸相同的通道（08-input.md）�
 | `N <种类> <计费 0/1> <已验证 0/1> <接口名或 -> <序号>` | 种类 `none` 表示没有网络；与上一行不同就表示地址可能变了 |
 | `Z <地点>` | Android 的时区，如 `Europe/Berlin`；时钟被改动时再发一次 |
 | `W <开 0/1> {<正在用> <安全> <dBm> <MHz> <名字，十六进制>}…` | 周围的 Wi-Fi，正在用的在最前。名字不写进日志 |
+| `P …`、`C …`、`S …` | 电话和短信，用户打开以后才有（第 29 节） |
 
 另有一行是命令：**`X`**（单独一个字母），让 Windows 有次序地关机，不问用户。内核以 SYSTEM 运行微软自己的 `shutdown.exe /s /f /t 0`：
 应用和服务都得到通知，各有各的时间，数据库写好并关闭。最后和从 Windows 里关机完全一样：先发 `x 0`，会话的进程以 **0** 结束（重新启动是 `x 1`，也是 0；4 是出错后要 App 再启动一次）。
@@ -802,7 +803,7 @@ App 用四种行告诉内核，经过与触摸相同的通道（08-input.md）�
 **要多久（虚拟机里约 21 秒）。** 其中 20 秒是服务管理器在等 `UserDataSvc`（它的 `WaitToKillServiceTimeout`，不要改短：联系人和日历在这段时间里写盘）。原因已经查清，不在内核：
 - 这个服务停止时要一把锁，拿着锁的线程（运营商短信，`RcsSettingsWatcher`）在 `MessagingDataModel2.dll` 里无限期地等调制解调器报告卡槽。盘里写着有一个调制解调器（`Microsoft\Cellular\IhvRilProxy\NumberOfModems` = 1），而我们没有。写联系人和日历的 `UnistoreSvc` 自己在半秒内就停好了，只有 `UserDataSvc` 还在。
 - 试过、不能用的办法【测】：`NumberOfModems` = 0 时 18 次里 8 次只要 1 到 4 秒，另外 10 次还是 21 秒；去掉 CellularAPI 的 COM 类，关键的 svchost（WPCritical）会结束，整个 Windows 跟着重启。
-- 真正的办法是内核里替调制解调器回答“一个卡槽，没有卡”：`rilproxy.dll` 用 `CM_Register_Notification` 等一个设备接口，打开后用 `WriteFile` 发请求、`ReadFile` 收回答和通知。消息格式没有公开的说明。放在 0.7 以后。
+- 真正的办法是内核里替调制解调器回答“一个卡槽，没有卡”：`rilproxy.dll` 用 `CM_Register_Notification` 等一个设备接口，打开后用 `WriteFile` 发请求、`ReadFile` 收回答和通知。现在已经这样回答（第 29 节）；关机是不是因此变快，还没有测过。
 
 没有 App 时：没有电池，时区取会话开始时的 `TZ` 或系统属性。
 
@@ -1423,3 +1424,28 @@ Android 的 AAudio 输入 → 共享内存 → audiodg 里我们的端点插件 
 - **异步线程**（nt/iocp.cpp），每个进程一个，以前每秒看一次有没有什么事没人告诉它。二十来个进程，什么事都没有时每秒也要唤醒手机处理器二十来次。它看的东西变化时都会自己唤醒它【读代码】；
   有两处以前没有，现在补上了：属于窗口的端口收到数据包，线程池的最大线程数被调高。没有理由也看一次的办法留作保险，改为每 10 秒一次。
 - **32 位程序结束时**要等翻译好的代码写进磁盘，现在最多等 1.5 秒（`kSaveAtExitMs`，wow/aot.cpp）。已经开始写的文件会写完，剩下的下次再翻译、再保存。
+
+## 29. 电话和短信（nt/ril.cpp、nt/telephony.cpp、nt/ril_wire.hpp；0.8.0 之后的版本起）
+
+**这些都还没有在手机上、也没有在 Windows 里运行过。** 各个库怎样工作，是从微软公开的 17763 版 x64 文件和符号里读来的；手机上是 15254 版 ARM64。这个设备只在电脑上对着 `rilproxy.dll` 的替身试过（见下）。
+
+用户在“设置 > 系统”里打开以前，它是关着的；打开后从下次启动 Windows 起算（`POCKETNT_TELEPHONY=1`）。PhoneSvc 所在的宿主进程是 Windows 不可缺少的：这里若有错，整个 Windows 会重启，所以没有要求过的人不应该有它。
+关着时，设备的回答和以前一样：无线电关闭，没有卡。
+
+**怎样走。** Windows 的“电话”和“消息”没有改动。它们用 `CellularAPI.dll`，后者经过 `rilproxy.dll` 和一个设备与调制解调器说话；内核就是这个设备，把要做的事交给 App，由 Android 去做。App 和内核之间的行写在
+`nt/telephony.hpp`。号码、名字和短信内容都不写进日志。
+
+- **格式**：设备的消息格式在 `nt/ril_wire.hpp`。各结构由编译器与 WDK 里微软的 `rilapitypes.h` 对照过：104 个大小和偏移，没有差别【实测】。请求是 `{3, 命令, 上下文, 参数}`，回答是 `{4, 1 或 2, 命令, 上下文, 内容}`，
+  通知是 `{5, 代码, 内容}`。
+- **放不下时 `ReadFile` 回答 `BUFFER_TOO_SMALL`**，消息留着：`rilproxy.dll` 会用两倍大的缓冲区再读。以前它只拿到一部分，只是当时没有那么长的消息。
+- **有些回答错了会让 PhoneSvc 的进程结束**【读代码】：设备状态不是 4 个字节，在得到编号之前就听到这个通话，大小与结构不符。所以“拨号”的回答总是先于这个通话的第一条通知。
+- **手机上由 WwanSvc 做的事，这里由内核做**：那个服务把无线电、卡、网络和信号的状态发布为 WNF 状态（它的 `cellmanager`），“电话”和“消息”都等着它们。它仍然关着，因为它还要建立连接，而连接是 Android 的。
+  短信所属的线路在 `WNF_CELL_CONFIGURED_LINES_CAN0` 里；这个状态保存在盘上，所以没有电话的会话要把它收回。
+- **SmsRouter 和 MsgSmsTransportSvc** 只在打开时启动。它们在手机上的启动方式不知道，“自动”是猜的。
+- **卡的号码不是卡自己的**：Android 不把 IMSI 和卡号给应用。Windows 得到的是卡的运营商，后面是若干个 0 和一个 1。
+- **发短信**：Windows 给齐所有分段后才发，Android 会自己分段；Android 说已发出时，最后一段才得到回答。**收到的短信**先存在 App 的文件里，直到 Windows 确认收下；在此之前每次启动都再说一遍。Android 自己的短信应用也有全部短信。
+- **紧急呼叫绝不由它来打。** Windows 或 Android 认为是紧急号码时，打开 Android 自带的拨号应用。
+- **Android 一侧**：`PhoneService` 是 Android 的 `InCallService`，为此这个 App 必须是默认电话应用。用户不在 Windows 前面时，由 `CallActivity` 显示通话。通知里随时可以接听、挂断，还有扬声器和静音，因为 Windows 自己的这两个按钮没有接上。
+- 没有的：移动数据（Windows 反正用 Android 的连接）、彩信、USSD 的回答、卡的 PIN 和通讯录、呼叫转移、视频通话。
+
+把这两个文件为电脑编译，两端用替身来试【实测，电脑，打开地址和未定义行为检查】：有电话时 62 项，没有时 7 项；其中有回答与通知的次序，保持、结束和占线的通话，两个方向的长短信，后来才打开的程序，不回答的 App，没有意义的行，以及每个编号、几种错误长度的请求。

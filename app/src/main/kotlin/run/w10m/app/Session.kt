@@ -110,6 +110,9 @@ class Session private constructor(private val context: Context) : Link.Listener 
     private val films = Films()
     val wifi = Wifi(context)
     private val motor = Motor(context)
+    val telephony = Telephony(context)
+    /** Whether the user is in front of Windows, and not of a page of ours or another app. */
+    val shown get() = visible && state == State.Running && !settingUp
     internal val sensors = PhoneSensors(context, main) { link?.sample(it) }
     private var process: Process? = null
     @Volatile private var aotProcess: Process? = null
@@ -451,6 +454,7 @@ class Session private constructor(private val context: Context) : Link.Listener 
             device = Device(context, main, l::tell).apply { seen(visible); start() }
             camera.begin(l::tell)
             wifi.begin(l::tell, l::sendLine)
+            if (windows.telephonyRuns) telephony.begin(l)
             if (windows.shareSensors && !settingUp) sensors.begin(l::tell)
         }
         windows.checkRemoteImageUpdateInBackground()
@@ -591,6 +595,7 @@ class Session private constructor(private val context: Context) : Link.Listener 
         device = null
         camera.end()
         wifi.end()
+        telephony.end()
         sensors.end()
         link?.close()
         link = null
@@ -674,6 +679,10 @@ class Session private constructor(private val context: Context) : Link.Listener 
     override fun onFilms(memory: java.io.FileDescriptor?) = films.take(memory)
 
     override fun onWifi(line: String) = wifi.take(line)
+
+    override fun onTelephony(line: String) = telephony.take(line)
+
+    override fun onHere(from: Link) = telephony.connected()
 
     override fun onMotor(line: String) = motor.take(line)
 

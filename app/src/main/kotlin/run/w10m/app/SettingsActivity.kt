@@ -5,11 +5,13 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
+import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
@@ -102,6 +104,11 @@ class SettingsActivity : Activity() {
     private lateinit var resolutionValue: TextView
     private lateinit var aotSummary: TextView
     private lateinit var aotButton: Button
+
+    // Calls and messages; only where there is a phone
+    private var telephony: Toggle? = null
+    private lateinit var telephonyState: TextView
+    private lateinit var telephonyGo: Button
 
     // Files & Windows Apps
     private lateinit var portalToggle: Toggle
@@ -205,6 +212,7 @@ class SettingsActivity : Activity() {
         updater.onActivityResumed(this)
         updater.addListener(onUpdate)
         session.watch(onSession)
+        showTelephony()
         showPortalState()
         val connectivity = getSystemService(ConnectivityManager::class.java)
         val callback = DefaultNetwork { showNetwork() }
@@ -318,14 +326,16 @@ class SettingsActivity : Activity() {
     /** A button that the search finds. */
     private fun LinearLayout.command(what: Int, above: Int, tap: () -> Unit) = addView(look.button(what, tap).also { know(what, it) }, look.own(above))
 
-    private fun LinearLayout.toggle(what: Int, about: Int, on: Boolean, turned: (Boolean) -> Unit) {
+    private fun LinearLayout.toggle(what: Int, about: Int, on: Boolean, turned: (Boolean) -> Unit): Toggle {
         addView(look.text().apply {
             setText(what)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the switch says it
             know(what, this, about)
         }, look.full(12))
-        addView(Toggle(context, look, what, on, turned), look.own(2))
+        val toggle = Toggle(context, look, what, on, turned)
+        addView(toggle, look.own(2))
         addView(look.text(13f, look.soft).apply { setText(about) }, look.full(4))
+        return toggle
     }
 
     private fun line(what: Int, value: String) = getString(R.string.settings_line, getString(what), value)
@@ -569,6 +579,15 @@ class SettingsActivity : Activity() {
             addView(aotSummary, look.full(4))
             addView(aotButton, look.own(10))
             toggle(R.string.verbose_log, R.string.verbose_log_about, session.windows.verboseLog) { session.windows.verboseLog = it }
+            if (Telephony.exists(context)) {
+                heading(R.string.telephony)
+                telephony = toggle(R.string.telephony_use, R.string.telephony_about, session.windows.telephony, ::changeTelephony)
+                telephonyState = look.text(13f, look.soft)
+                addView(telephonyState, look.full(4))
+                telephonyGo = look.button(R.string.telephony_go_on) { giveTelephony() }
+                addView(telephonyGo, look.own(10))
+                showTelephony()
+            }
             heading(R.string.sensors)
             toggle(R.string.share_sensors, R.string.share_sensors_about, session.windows.shareSensors) { on ->
                 session.windows.shareSensors = on
@@ -577,6 +596,65 @@ class SettingsActivity : Activity() {
             heading(R.string.settings_arch)
             addArchitectureInfo(this)
         }
+    }
+
+    // ── Calls and messages ──────────────────────────────────────────────────
+
+    private fun changeTelephony(on: Boolean) {
+        if (session.windows.telephony == on) return
+        session.windows.telephony = on
+        showTelephony()
+        if (on) return Ask(this, getString(R.string.telephony_use), getString(R.string.telephony_why), R.string.wifi_go_on, R.string.wifi_no) { giveTelephony() }.show()
+        // An app cannot give this back by itself.
+        if (Telephony.hasRole(this)) Ask(this, getString(R.string.telephony_use), getString(R.string.telephony_give_back), R.string.camera_blocked_open) {
+            runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+        }.show()
+    }
+
+    /** One question of Android's after the other: that for the calls first, for it brings most of the permissions. */
+    private fun giveTelephony() {
+        if (!session.windows.telephony) return
+        if (!Telephony.hasRole(this)) {
+            val roles = getSystemService(RoleManager::class.java)
+            if (!roles.isRoleAvailable(RoleManager.ROLE_DIALER)) return showTelephony()
+            @Suppress("DEPRECATION")
+            startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_DIALER), ROLE)
+        } else if (Telephony.PERMISSIONS.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
+            requestPermissions(Telephony.PERMISSIONS, PHONE)
+        } else {
+            showTelephony()
+        }
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code != PHONE || results.isEmpty()) return
+        showTelephony()
+        if (results.any { it != PackageManager.PERMISSION_GRANTED }) telephonyRefused()
+    }
+
+    /** By the user, or by Android itself: it keeps both from apps that do not come from a store, until the user allows it on the app's page. */
+    private fun telephonyRefused() {
+        showTelephony()
+        if (isFinishing) return
+        Ask(this, getString(R.string.telephony_refused), getString(R.string.telephony_refused_how), R.string.camera_blocked_open) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        }.show()
+    }
+
+    private fun showTelephony() {
+        telephony ?: return
+        val on = session.windows.telephony
+        val ready = Telephony.ready(this, session.windows)
+        telephonyGo.showIf(on && !ready)
+        val runs = session.state == Session.State.Running
+        val says = when {
+            on && !ready -> R.string.telephony_missing
+            ready && runs && !session.windows.telephonyRuns || !on && runs && session.windows.telephonyRuns -> R.string.telephony_restart
+            else -> null
+        }
+        telephonyState.showIf(says != null)
+        says?.let(telephonyState::setText)
     }
 
     private fun addArchitectureInfo(parent: LinearLayout) {
@@ -1070,6 +1148,7 @@ class SettingsActivity : Activity() {
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code, result, data)
+        if (code == ROLE) return if (Telephony.hasRole(this)) giveTelephony() else telephonyRefused()
         val pack = (if (code == PACK) data?.data else null) ?: return
         session.check(pack, wrong = { why ->
             if (!isFinishing && !isDestroyed) Ask(this, getString(R.string.pick), why, no = null).show()
@@ -1226,6 +1305,10 @@ class SettingsActivity : Activity() {
             Page.SYSTEM to R.drawable.ic_system, Page.FILES to R.drawable.ic_files, Page.IMAGE to R.drawable.ic_image,
             Page.UPDATE to R.drawable.ic_update, Page.LOGS to R.drawable.ic_log,
         )
+
+        /** The numbers of the questions for calls and messages. */
+        private const val ROLE = 11
+        private const val PHONE = 12
 
         /** So many places are offered while one writes; Enter shows all. */
         private const val SUGGESTIONS = 5

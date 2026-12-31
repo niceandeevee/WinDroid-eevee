@@ -706,7 +706,7 @@ the second run also gives 0x80070002.
 | BITS | Changes itself to automatic start when it has jobs; after `com.exe` has run, the table shows "auto 1077" |
 | Once the task scheduler is up | It starts PhoneProvisioner.exe, DataMigrationManager.exe, `C:\test\netlogctl.exe`, WinsockSec.exe and SecTask.exe automatically |
 | lsass asks for a token for session 1 | Not handled, no consequences so far |
-| PhoneSvc | It runs even without a modem, and it **must run**: PhoneOm.dll waits without limit for the WNF state 1188063DA3BC3875 that it publishes, and when it is disabled the licence page of oobe hangs with greyed-out buttons [measured]. The telephone functions themselves were not checked |
+| PhoneSvc | It runs even without a modem, and it **must run**: PhoneOm.dll waits without limit for the WNF state 1188063DA3BC3875 that it publishes, and when it is disabled the licence page of oobe hangs with greyed-out buttons [measured]. For the telephone itself see section 29 |
 | AudioEndpointBuilder, Wcmsvc, CDPSvc, WLID2MSA | Cannot run, not analysed (not on the way to Start) |
 
 RUNNING only means that the service has reported that it has started.
@@ -1181,7 +1181,7 @@ that pacman does not go on, see section 5.
 
 ## 17. States that Android provides: battery, network, time zone, Wi-Fi
 
-The app tells the kernel with four kinds of lines, over the same channel as touches (08-input.md); the format is in
+The app tells the kernel with these kinds of lines, over the same channel as touches (08-input.md); the format is in
 `src/phone.hpp`:
 
 | Line | Contents |
@@ -1190,6 +1190,7 @@ The app tells the kernel with four kinds of lines, over the same channel as touc
 | `N <kind> <metered 0/1> <validated 0/1> <interface name or -> <sequence number>` | The kind `none` means no network; any difference from the previous line means that the addresses may have changed |
 | `Z <place>` | Android's time zone, such as `Europe/Berlin`; sent once more when the clock is changed |
 | `W <on 0/1> {<in use> <security> <dBm> <MHz> <name, hexadecimal>}…` | The Wi-Fi networks around, the one in use first. The names are not written to the log |
+| `P …`, `C …`, `S …` | Calls and messages, if the user has turned them on (section 29) |
 
 One more line is a command: **`X`** (the single letter) makes Windows shut down in an orderly way without asking the user. The
 kernel runs Microsoft's own `shutdown.exe /s /f /t 0` as SYSTEM: apps and services are all notified, each has its time, and the
@@ -1210,7 +1211,8 @@ cause has been found and is not in the kernel:
   restarts with it.
 - The real solution is for the kernel to answer in place of the modem "one slot, no card": `rilproxy.dll` waits for a device
   interface with `CM_Register_Notification`, and after opening it sends requests with `WriteFile` and receives answers and
-  notifications with `ReadFile`. The message format is not publicly documented. Left for after 0.7.
+  notifications with `ReadFile`. It does so now (section 29); whether the end is
+  shorter with it has not been measured.
 
 Without the app: there is no battery, and the time zone is taken from `TZ` or the system property when the session starts.
 
@@ -2260,3 +2262,41 @@ None of these was measured on a phone. What was measured, was measured with the 
   threads is raised. The look without a reason stays as a net, every 10 seconds.
 - **32-bit programs that end** wait for the translated code to be written to disk. Now for 1.5 seconds at most (`kSaveAtExitMs`, wow/aot.cpp). A file
   that was begun is finished; what is left is translated and saved another time.
+
+## 29. Calls and messages (nt/ril.cpp, nt/telephony.cpp, nt/ril_wire.hpp; since the version after 0.8.0)
+
+**None of this has run on a phone or in Windows yet.** What the libraries do was read from Microsoft's public files of build 17763 for x64, with
+their symbols; the phone has 15254 for ARM64. The device was tried only against a stand-in for `rilproxy.dll` on a PC (below).
+
+It is off until the user turns it on in Settings > System, and then counts from the next start of Windows (`POCKETNT_TELEPHONY=1`). PhoneSvc runs
+in a host that Windows cannot do without: if something is wrong here, all of Windows restarts, so nobody should have it without having asked. Off, the
+device answers as before: a radio that is off and no card.
+
+**The way it goes.** Windows' Phone and Messaging are unchanged. They use `CellularAPI.dll`, which talks to a modem through `rilproxy.dll` and a
+device; the kernel is that device, and hands on what is wanted to the app, and Android does it. The lines between app and kernel are in
+`nt/telephony.hpp`. No number, name or text goes into a log.
+
+- **The format** of the messages of the device is in `nt/ril_wire.hpp`. The structures were compared with Microsoft's `rilapitypes.h` of the WDK by a
+  compiler: 104 sizes and offsets, no difference [measured]. A request is `{3, command, context, parameters}`, the answer `{4, 1 or 2, command, context, what}`, news
+  `{5, code, what}`.
+- **Without room for a message, `ReadFile` says `BUFFER_TOO_SMALL`** and the message stays: `rilproxy.dll` reads it again with twice as much. Before, it got a part
+  of it, which no message had been long enough for.
+- **Some answers end PhoneSvc's process if they are wrong** [read]: a state of the equipment that is not 4 bytes, a call that is heard of before its id was
+  given, a size that is not that of the structure. So the answer to "dial" is always there before the first news of that call.
+- **What WwanSvc does on a phone, the kernel does here**: that service publishes the state of the radio, the card, the network and the signal as WNF states (its
+  `cellmanager`), and Phone and Messaging wait for them. It stays off, as it would also want to make the connections, which are Android's. The line that
+  the messages belong to is in `WNF_CELL_CONFIGURED_LINES_CAN0`; the drive keeps that one, so a session without a phone takes it back.
+- **SmsRouter and MsgSmsTransportSvc** start only while this is on. What they start with on a phone is not known; automatic is a guess.
+- **The card's numbers are not the card's**: Android gives no app the IMSI or the number of the card. Windows gets the card's operator, and zeros and a 1 after it.
+- **A message is sent** once Windows has given all its parts; Android splits it by itself. The last part gets its answer when Android says that it is sent. **A
+  message that comes** is kept in a file of the app until Windows has acknowledged it, and is said again at every start until then. Android's own app for messages
+  has all of them as well.
+- **Emergency calls are never made by this.** If Windows or Android says that a number is one, Android's own dialler opens with it.
+- **Android's side**: `PhoneService` is Android's `InCallService`, for which the app has to be the phone's app for calls. While the user is not in front of Windows,
+  `CallActivity` shows the call. The notification can always answer it and end it, and has the speaker and the microphone, for Windows' own two buttons for these are
+  not connected.
+- Not there: mobile data (Windows has Android's connection anyway), MMS, USSD answers, the card's PIN and address book, call forwarding, video calls.
+
+Tried with the two files compiled for a PC between made-up ends [measured, PC, with the address and undefined behaviour sanitizers]: 62 checks with a phone and 7
+without; among them the order of the answers and the news, calls that are held, end or are busy, long messages in both directions, a program that comes
+later, an app that does not answer, lines without sense and requests of every number and several wrong lengths.

@@ -25,6 +25,14 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- The phone's motor, for Windows and its programs. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Calls and messages in Windows, asked for when the user turns them on in the settings. -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <!-- In-app self-update opens the downloaded APK in Android's package installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
@@ -153,6 +161,58 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <!-- Calls: Android binds PhoneService only while the user has made this the app for them. -->
+        <activity
+            android:name=".DialActivity"
+            android:exported="true"
+            android:label="@string/call_title"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:taskAffinity="${applicationId}.calls"
+            android:theme="@style/Settings">
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tel" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".CallActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/call_title"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:taskAffinity="${applicationId}.call"
+            android:theme="@style/Settings" />
+        <service
+            android:name=".PhoneService"
+            android:exported="true"
+            android:permission="android.permission.BIND_INCALL_SERVICE">
+            <meta-data
+                android:name="android.telecom.IN_CALL_SERVICE_UI"
+                android:value="true" />
+            <intent-filter>
+                <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name=".CallReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".MessageReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
         <provider
             android:name=".UpdateFileProvider"
             android:authorities="${applicationId}.updates"

@@ -219,6 +219,13 @@ NTSTATUS publish_wnf(u64 name, const void* data, u32 size, const u32* only_after
     return st::SUCCESS;
 }
 
+bool wnf_has_data(u64 name) {
+    Shared& sh = shared();
+    ke::Guard g;
+    auto it = sh.states.find(name);
+    return it != sh.states.end() && !it->second.data.empty();
+}
+
 // NtUpdateWnfStateData(name, data, size, type, scope, matching stamp, check stamp)
 NTSYS(NtUpdateWnfStateData) {
     const u32 stamp = c.arg32(5);

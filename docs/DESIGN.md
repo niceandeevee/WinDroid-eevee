@@ -148,7 +148,7 @@ development they can be let through by hand one by one, to debug the later parts
 **Letting them through exists only as a debugging switch; for acceptance all of these must be off.**
 
 ### 3.6 Trimming the services (decided)
-Telephony, wireless, Bluetooth, update, telemetry and test services are disabled in the registry; svchost processes are merged by
+Modem, wireless, Bluetooth, update, telemetry and test services are disabled in the registry; svchost processes are merged by
 group, because from Android 12 on the child processes of all apps together may by default not be more than 32 (measured on a VM:
 at 41 the system killed 9, the main process of the session among them). The user can turn this limit off in the developer options,
 but the default configuration must be able to run within it.
@@ -487,7 +487,7 @@ is not put into the image for now. For details see research/09-camera.md.
 | Restrictions of the sandbox on a real phone (SELinux, executable memory) | Needs a real phone; reading Android 16's policy leads to the conclusion that it is allowed | The test VM has SELinux turned off, so this **cannot be tested** on the VM |
 
 ## 6. Clear limits
-- Telephony, SMS, mobile networks, Bluetooth and NFC are not goals. Camera and Wi-Fi are goals since 2026-12-27 (3.12, 3.13).
+- Mobile networks, Bluetooth and NFC are not goals. Calls and SMS are since 2026-12-31 (research/02-kernel.md, section 29). Camera and Wi-Fi are goals since 2026-12-27 (3.12, 3.13).
 - Functions that need Microsoft's online services (downloads from the Store, signing in to accounts, Maps, Cortana's online
   search) may be unusable because the services have stopped.
 - DRM and licence checks are not bypassed (3.7b).

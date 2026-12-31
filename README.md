@@ -65,8 +65,8 @@ calls from inside the app's sandbox.
 | **Life cycle** | Runs on in the background, shuts down cleanly from its notification |
 
 **What does not work:** retired Microsoft online services for Windows 10 Mobile (Microsoft account sign-in, downloading new apps from
-Microsoft Store, OneDrive sync and other features that depend on shut-down servers). Telephony, SMS, Bluetooth and NFC are not
-goals. [KNOWN-ISSUES.md](KNOWN-ISSUES.md) has the whole list.
+Microsoft Store, OneDrive sync and other features that depend on shut-down servers). Calls and SMS can be turned on in Settings > System, but
+have not been tried on a phone yet. Bluetooth and NFC do not work. [KNOWN-ISSUES.md](KNOWN-ISSUES.md) has the whole list.
 
 ## How it works
 

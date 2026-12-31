@@ -6,6 +6,7 @@
 //   W <on 0|1> {<used 0|1> <security> <dBm> <MHz> <name>}...    Wi-Fi: the networks around, and which of them Android uses.
 //                                               Security: 0 none, 1 a password, 2 accounts; the name in hexadecimal digits
 //   W back                                      Android's panel of networks (W panel, host.cpp) is closed, or was not opened
+//   P ..., C ..., S ...                         calls and messages (nt/telephony.hpp)
 //   Z <place>                                   the time zone, as Europe/Berlin; again when the clock was set
 #pragma once
 #include <string>

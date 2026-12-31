@@ -1,5 +1,5 @@
-// Minimal virtual no-SIM RIL device (\Device\PntRil) so CellularAPI.dll / PhoneSvc creates a no-SIM cellular line
-// and the Windows 10 Mobile Phone app (CallsApp.exe) opens cleanly without a hardware modem.
+// The virtual radio (\Device\PntRil) that CellularAPI.dll and PhoneSvc talk to. Without calls and messages (nt/telephony.hpp) it
+// has no card: CellularAPI.dll makes a line without one, and the Phone app (CallsApp.exe) opens without a hardware modem.
 #pragma once
 #include <memory>
 #include <string>

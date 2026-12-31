@@ -82,6 +82,15 @@ class Windows(private val context: Context) {
         get() = choices.getBoolean("shareSensors", false)
         set(on) = choices.edit().putBoolean("shareSensors", on).apply()
 
+    /** Whether the user wants the phone's calls and messages in Windows. What Android has to give for it is in [Telephony.ready]. */
+    var telephony: Boolean
+        get() = choices.getBoolean("telephony", false)
+        set(on) = choices.edit().putBoolean("telephony", on).apply()
+
+    /** Whether the Windows that runs has them. */
+    @Volatile var telephonyRuns = false
+        private set
+
     /** Whether to pass `-v` verbose logging to the kernel (off by default to reduce I/O overhead). */
     var verboseLog: Boolean
         get() = choices.getBoolean("verbose_log", false)
@@ -941,6 +950,9 @@ class Windows(private val context: Context) {
             environment()["POCKETNT_PROCESSES"] = if (limited) "$PROCESSES" else "0"
             environment()["POCKETNT_SUSPENDED"] = "0"
             if (!Motor.exists(context)) environment()["POCKETNT_MOTOR"] = "0"
+            // Not while Windows sets itself up: it has enough to do then.
+            telephonyRuns = Telephony.ready(context, this@Windows) && !settingUp()
+            environment()["POCKETNT_TELEPHONY"] = if (telephonyRuns) "1" else "0"
             if (limited) environment()["POCKETNT_CANARY"] = spare.mapNotNull(::pidOf).joinToString(",")
             if (verboseLog) environment()["POCKETNT_LOGTIME"] = "1"
         }.start()

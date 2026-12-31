@@ -380,4 +380,37 @@
     <string name="arch_wow32_value">AOT 缓存 + dynarmic JIT</string>
     <string name="arch_wow32_note_64only">当前设备仅支持 64 位（无原生 ARM32 ABI），32 位 Windows 应用通过 AOT 预编译与 dynarmic JIT 回退运行。</string>
     <string name="arch_wow32_note_dual">Android 报告支持 32 位 ABI（%1$s），但 Linux ARM64 无法在同一 64 位 WoW64 进程内切换至 AArch32，因此 32 位 Windows 应用仍需使用 AOT 预编译与 dynarmic JIT。</string>
+
+    <string name="telephony">通话和短信</string>
+    <string name="telephony_use">在 Windows 中使用电话</string>
+    <string name="telephony_about">Windows 的“电话”和“消息”使用本机的 SIM 卡拨打电话和收发短信。界面由 Windows 显示，实际工作由 Android 完成，所有短信也会保存在 Android 中。这是新功能，尚未在很多手机上试过。</string>
+    <string name="telephony_why">接下来 Android 会询问两件事：是否将本应用设为默认电话应用，以及是否允许它使用电话和短信。\n\nWindows 未运行或不在前台时，本应用会用一个简单的页面显示通话。紧急呼叫始终交给手机自带的电话应用。你的短信应用保持不变。</string>
+    <string name="telephony_go_on">授予 Android 权限</string>
+    <string name="telephony_missing">Android 尚未授予全部权限，因此 Windows 没有电话功能。</string>
+    <string name="telephony_restart">下次启动 Windows 时生效。</string>
+    <string name="telephony_refused">Android 未允许</string>
+    <string name="telephony_refused_how">对于不是从应用商店安装的应用，Android 会限制其使用电话和短信。要允许使用，请打开下一页，点按右上角的 ⋮，选择“允许受限制的设置”，然后返回重试。\n\n如果没有这一项，请在该页的“权限”中允许“电话”和“短信”。</string>
+    <string name="telephony_give_back">来电仍会由本应用接收。要恢复使用手机自带的电话应用，请在下一页的“电话应用”中选择它。</string>
+    <string name="call_title">电话</string>
+    <string name="call_dial">呼叫</string>
+    <string name="call_delete">删除</string>
+    <string name="call_answer">接听</string>
+    <string name="call_ignore">忽略</string>
+    <string name="call_end">结束通话</string>
+    <string name="call_speaker">扬声器</string>
+    <string name="call_speaker_off">关闭扬声器</string>
+    <string name="call_mute">静音</string>
+    <string name="call_mute_off">取消静音</string>
+    <string name="call_hold">保持</string>
+    <string name="call_go_on">恢复</string>
+    <string name="call_keys">键盘</string>
+    <string name="call_withheld">未知号码</string>
+    <string name="call_rings">来电</string>
+    <string name="call_goes_out">正在呼叫…</string>
+    <string name="call_on">通话中</string>
+    <string name="call_held">已保持</string>
+    <string name="call_ends">通话已结束</string>
+    <string name="call_which_card">使用哪张 SIM 卡？</string>
+    <string name="calls_coming">来电</string>
+    <string name="calls_running">进行中的通话</string>
 </resources>

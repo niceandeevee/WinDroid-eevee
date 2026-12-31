@@ -64,6 +64,7 @@ void wnf_init();
 u64 temporary_wnf_name();  // of a new state, for as long as the session lives
 void forget_wnf(u64 name);  // of such a state, when nobody needs it any more
 NTSTATUS publish_wnf(u64 name, const void* data, u32 size, const u32* only_after = nullptr);
+bool wnf_has_data(u64 name);  // also from an earlier session, for those that the registry keeps
 // Creates the CSR shared section and API port in the object namespace.
 void csr_init();
 

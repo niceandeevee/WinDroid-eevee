@@ -63,7 +63,7 @@ WinDroid 在安卓手机上启动 ARM64 版的 Windows 10 Mobile（版本 10.0.1
 | **运行** | 切到后台继续运行，从通知里正常关机 |
 
 **不能用的：** 微软已停止服务的 Windows 10 Mobile 在线功能（如登录微软账号、从应用商店在线下载新应用、OneDrive 云同步等依赖已下线服务器的功能）。
-电话、短信、蓝牙和 NFC 不在目标之内。完整列表见 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)（英文）。
+电话和短信可以在“设置 > 系统”里打开，但还没有在手机上试过。蓝牙和 NFC 不能用。完整列表见 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)（英文）。
 
 ## 原理
 

@@ -6,11 +6,13 @@
 #include "log.hpp"
 #include "nt/motion.hpp"
 #include "nt/power.hpp"
+#include "nt/telephony.hpp"
 #include "nt/wifi.hpp"
 
 namespace pn {
 
 bool phone_line(const std::string& line) {
+    if (telephony_line(line)) return true;  // it logs what may be said of it
     if (line.size() < 2 || line[1] != ' ') return false;
     const char* text = line.c_str() + 2;
     Phone& p = phone();

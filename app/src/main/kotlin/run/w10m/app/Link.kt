@@ -51,6 +51,12 @@ class Link(private val name: String, private var width: Int, private var height:
         /** Windows' colours: see [Colors]. */
         fun onColors(light: Boolean, accent: Int)
 
+        /** What Windows wants of the phone's calls and messages; see [Telephony.take]. */
+        fun onTelephony(line: String)
+
+        /** The connection is there, for the first time or again, and has the lines that last. */
+        fun onHere(from: Link)
+
         /** The connection has ended. */
         fun onGone(from: Link)
 
@@ -163,6 +169,7 @@ class Link(private val name: String, private var width: Int, private var height:
                     socket = s
                     reconnect = true
                 }
+                listener.onHere(this)
                 read(s)
             } catch (_: IOException) {
                 // The kernel is still starting, or has ended; Session knows which.
@@ -247,6 +254,7 @@ class Link(private val name: String, private var width: Int, private var height:
             }
             line.startsWith("x ") -> listener.onEnded(line != "x 0")
             line.startsWith("s W ") -> listener.onWifi(line.substring(2))
+            line.startsWith("s C ") || line.startsWith("s S ") -> listener.onTelephony(line.substring(2))
             line.startsWith("M ") -> listener.onSensors(this, line.drop(2))
             line.startsWith("t ") -> line.split(" ").let { listener.onColors(it[1] == "1", it[2].toInt() or (0xFF shl 24)) }
             line.startsWith("V ") -> listener.onMotor(line)

@@ -381,4 +381,37 @@
     <string name="arch_wow32_value">AOT cache + dynarmic JIT</string>
     <string name="arch_wow32_note_64only">This device is 64-bit only (no native ARM32 ABI). 32-bit Windows apps run via AOT pre-translation with dynarmic JIT fallback.</string>
     <string name="arch_wow32_note_dual">Android reports 32-bit ABI support (%1$s), but Linux ARM64 cannot switch a 64-bit WoW64 process into AArch32 in-process, so 32-bit Windows apps still use AOT pre-translation with dynarmic JIT fallback.</string>
+
+    <string name="telephony">Calls and messages</string>
+    <string name="telephony_use">Use the phone in Windows</string>
+    <string name="telephony_about">Windows’ Phone and Messaging make calls and send text messages with this phone’s SIM card. Windows shows them; Android does the work and keeps every message too. This is new and has not been tried on many phones.</string>
+    <string name="telephony_why">Android asks for two things next: that this app is your app for calls, and that it may use the phone and text messages.\n\nWhile Windows is not running or not in front, this app shows a simple page for a call. Emergency calls always go to the phone’s own app. Your app for text messages stays as it is.</string>
+    <string name="telephony_go_on">Give Android’s permissions</string>
+    <string name="telephony_missing">Android has not given everything yet, so Windows has no phone.</string>
+    <string name="telephony_restart">This counts from the next start of Windows.</string>
+    <string name="telephony_refused">Android did not allow it</string>
+    <string name="telephony_refused_how">Android keeps calls and text messages from apps that were not installed from a store. To allow them, open the next page, tap ⋮ at the top right and choose “Allow restricted settings”. Then come back and try again.\n\nIf there is no such entry, allow Phone and SMS there under Permissions.</string>
+    <string name="telephony_give_back">Calls still come to this app. To have your phone’s own app for them again, choose it on the next page under Phone app.</string>
+    <string name="call_title">Phone</string>
+    <string name="call_dial">Call</string>
+    <string name="call_delete">Delete</string>
+    <string name="call_answer">Answer</string>
+    <string name="call_ignore">Ignore</string>
+    <string name="call_end">End call</string>
+    <string name="call_speaker">Speaker</string>
+    <string name="call_speaker_off">Speaker off</string>
+    <string name="call_mute">Mute</string>
+    <string name="call_mute_off">Unmute</string>
+    <string name="call_hold">Hold</string>
+    <string name="call_go_on">Resume</string>
+    <string name="call_keys">Keypad</string>
+    <string name="call_withheld">Unknown number</string>
+    <string name="call_rings">Incoming call</string>
+    <string name="call_goes_out">Calling…</string>
+    <string name="call_on">Call in progress</string>
+    <string name="call_held">On hold</string>
+    <string name="call_ends">Call ended</string>
+    <string name="call_which_card">Which SIM card?</string>
+    <string name="calls_coming">Incoming calls</string>
+    <string name="calls_running">Calls in progress</string>
 </resources>

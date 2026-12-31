@@ -8,7 +8,7 @@ State of 0.8.0. "Tested" means virtual machines with Android 12 and 16 unless a 
   all 28 preinstalled Store apps open locally, and Word, Excel, and PowerPoint create and edit local documents offline as of 0.7.6,
   while OneNote and features requiring retired online endpoints still ask for sign-in and will not connect).
 - **Phones with memory pages of 16 KB.** Windows' programs are made for pages of 4 KB.
-- **Telephony, SMS, Bluetooth, NFC**: not goals (Phone opens with a virtual no-SIM line).
+- **Bluetooth, NFC**: not goals.
 
 ## Phones
 
@@ -22,6 +22,9 @@ State of 0.8.0. "Tested" means virtual machines with Android 12 and 16 unless a 
 
 ## Windows
 
+- **Calls and SMS** (Settings > System > *Use the phone in Windows*, off at first) have not been tried on any phone, nor in Windows itself. If Windows restarts again
+  and again with it, turn it off. Windows' buttons for the speaker and the microphone do nothing during a call; those in the notification do. The phone and
+  Windows may ring at the same time. There is no MMS.
 - **Sound** starts with the second start of Windows; the app says so after the first setup. Recording works since 0.8.0; Android asks for
   the microphone when a program records for the first time, and without a yes the sound is silence.
 - **Wi-Fi**: Windows' Wi-Fi page shows the phone's networks. Choosing one, or switching Wi-Fi, opens Android's own list, and Windows follows. This

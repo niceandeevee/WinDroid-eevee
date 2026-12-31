@@ -7,6 +7,7 @@
 #include "nt/colors.hpp"
 #include "nt/keywatch.hpp"
 #include "nt/nsi.hpp"
+#include "nt/telephony.hpp"
 #include "roots.hpp"
 
 #include <dirent.h>
@@ -1677,6 +1678,36 @@ static void wifi_services(RegNode& machine, RegNode& control_set) {
     reg_set_value(ours, u"FailureActions", reg::REG_BINARY, reinterpret_cast<const u8*>(again), sizeof again);
 }
 
+// The two services that bring messages to the Messaging app; the image has them switched off, as without a radio they only wait.
+// While the app has calls and messages (nt/telephony.hpp) they start by themselves. That they do so on a phone is a guess: the
+// image does not keep what Microsoft's packages have there. Like the above, nothing of it is kept.
+static void message_services(RegNode& services) {
+    if (!telephony_on()) return;
+    auto start_of = [&](const std::u16string& name) -> u32 {
+        RegNode* s = reg_child(services, name);
+        const RegValue* v = s ? reg_value(*s, u"Start") : nullptr;
+        return v && v->data.size() == 4 ? v->data[0] : 0;
+    };
+    constexpr u32 kAutomatic = 2, kDisabled = 4;
+    for (const char16_t* name : {u"SmsRouter", u"MsgSmsTransportSvc"})
+        if (start_of(name) == kDisabled) set_dword(*reg_child(services, name), u"Start", kAutomatic);
+    for (const char16_t* name : {u"SmsRouter", u"MsgSmsTransportSvc"}) {
+        // WwanSvc and others for a modem stay off, and a service does not start if one is off that it depends on. They can do
+        // without: SmsRouterSvc.dll takes messages from CellularAPI.dll, and only asks WwanSvc for further modems [read from code].
+        RegNode* s = reg_child(services, name);
+        const RegValue* v = s ? reg_value(*s, u"DependOnService") : nullptr;
+        if (!v || v->type != reg::REG_MULTI_SZ) continue;
+        const std::u16string old(reinterpret_cast<const char16_t*>(v->data.data()), v->data.size() / 2);
+        std::u16string now;
+        for (size_t at = 0, end; at < old.size() && old[at]; at = end + 1) {
+            end = std::min(old.find(u'\0', at), old.size());
+            if (const std::u16string one = old.substr(at, end - at); start_of(one) != kDisabled) now += one + u'\0';
+        }
+        now.push_back(0);
+        if (now.size() < old.size()) reg_set_value(*s, u"DependOnService", reg::REG_MULTI_SZ, reinterpret_cast<const u8*>(now.data()), now.size() * 2);
+    }
+}
+
 // The endpoint of the microphone. AudioEndpointBuilder makes endpoints for devices with a plugin (nt/sound.cpp), but only
 // ones that play: it reads the direction for the name, and leaves the data flow at 0. So this one is there from the
 // beginning, with what it writes for the loudspeaker, and nt/microphone.cpp announces it as one of an earlier session.
@@ -1969,6 +2000,7 @@ static void mount_all() {
         }
     }
     wifi_services(machine, ensure(*system, widen(set), false));
+    message_services(services);
     // The image lets the audio services wait for somebody to start them, as without a device they are only more processes.
     // With one they start by themselves again: 2 is the value of Microsoft's packages. Anybody else's choice stays.
     if (speaker_is_on_the_drive() && apps_are_installed())
