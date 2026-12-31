@@ -685,6 +685,13 @@ class Session private constructor(private val context: Context) : Link.Listener 
 
     override fun onBluetooth(line: String) = bluetooth.take(line)
 
+    /** The user opens Microsoft's Store in Windows. */
+    var onStoreOpened: () -> Unit = {}
+
+    override fun onStore() {
+        main.post { onStoreOpened() }
+    }
+
     override fun onTelephony(line: String) = telephony.take(line)
 
     override fun onHere(from: Link) = telephony.connected()

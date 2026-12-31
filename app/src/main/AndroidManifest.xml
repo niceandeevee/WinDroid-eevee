@@ -73,6 +73,12 @@
             android:theme="@style/Settings"
             android:taskAffinity="${applicationId}.settings" />
         <activity
+            android:name=".StoreActivity"
+            android:exported="false"
+            android:label="@string/store"
+            android:screenOrientation="portrait"
+            android:theme="@style/Settings" />
+        <activity
             android:name=".FilesActivity"
             android:exported="false"
             android:label="@string/files_title"

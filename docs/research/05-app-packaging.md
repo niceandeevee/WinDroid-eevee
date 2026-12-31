@@ -188,6 +188,7 @@ For files with 0x200, PocketNT keeps another copy aligned to pages (`<root>.imag
 | `Screen.kt` | SurfaceView; hands the changed part of a frame to `crates/w10m-screen` to draw; touch |
 | `MainActivity.kt` | Windows' screen, the pages around it, back key (sends `VK_BROWSER_BACK`) |
 | `Panel.kt`, `Guide.kt` | The pages in place of Windows: progress, off, errors and retry; Android's limit on processes |
+| `StoreActivity.kt`, `Store.kt`, `StorePackage.kt`, `res/raw/store.json` | The page in place of Microsoft's Store, and what is in it (11-apps.md, section 8) |
 | `SettingsActivity.kt`, `Ask.kt` | The app's settings with the logs; its dialogs |
 | `Look.kt` | How all of these look: sizes, colours, fonts and controls of Windows 10 Mobile (section 5.1) |
 | `SessionService.kt` | Foreground service; the notification says that it is unpacking, restoring or updating, or that Windows is setting itself up (there is no "Turn off" button then) |

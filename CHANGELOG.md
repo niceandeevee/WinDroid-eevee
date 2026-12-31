@@ -10,6 +10,8 @@ Versions before 0.7.3 were never published; they are listed so that the numbers 
 - **Calls and SMS** in Windows' own Phone and Messaging, through Android: Settings > System > *Use the phone in Windows*. Off at first, and not yet tried on a phone.
 - **Bluetooth** in Windows shows the devices that Android is paired with, and its switch opens Android's: Settings > System > *Show Bluetooth in Windows*. Off at
   first, and not yet tried on a phone.
+- **A Store that has something in it**: when you open the Store in Windows, a page of WinDroid's comes that is laid out like Microsoft's on a phone, with 19 free apps
+  and games. They come straight from their makers, with the frameworks of Microsoft's that they need. Not yet tried on a phone; Settings > Files & Windows Apps turns it off.
 - **English only**: the app no longer has Chinese texts, and the documentation no Chinese version.
 - **Less work in the background**: programs start with fewer steps, wake the processor less while nothing happens, and 32-bit programs end sooner.
 

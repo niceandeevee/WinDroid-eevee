@@ -45,6 +45,9 @@ class Link(private val name: String, private var width: Int, private var height:
         /** What Windows wants of the phone's Bluetooth; see [Bluetooth.take]. */
         fun onBluetooth(line: String)
 
+        /** The user opens Microsoft's Store; see [StoreActivity]. */
+        fun onStore()
+
         /** Windows wants the phone to vibrate, or to stop; see [Motor.take]. */
         fun onMotor(line: String)
 
@@ -256,6 +259,7 @@ class Link(private val name: String, private var width: Int, private var height:
                 listener.onFrame(f, Rect(x, y, x + w, y + h).apply { if (!intersect(0, 0, f.width, f.height)) setEmpty() })
             }
             line.startsWith("x ") -> listener.onEnded(line != "x 0")
+            line == "s store" -> listener.onStore()
             line.startsWith("s W ") -> listener.onWifi(line.substring(2))
             line.startsWith("s H ") -> listener.onBluetooth(line.substring(2))
             line.startsWith("s C ") || line.startsWith("s S ") -> listener.onTelephony(line.substring(2))

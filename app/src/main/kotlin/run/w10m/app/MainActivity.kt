@@ -86,6 +86,7 @@ class MainActivity : Activity() {
             updateSensors()
         }
         screen.onTouch = { ms, fingers ->
+            touched = SystemClock.uptimeMillis()
             if (session.state == Session.State.Running) session.link?.touch(ms, fingers)
         }
         screen.onPull = { from -> if (from * look.shape.width <= Keys.HIGH * look.shape.unit) session.keys.swiped() }
@@ -114,6 +115,7 @@ class MainActivity : Activity() {
         session.wifi.onAsk = ::askForNames
         session.wifi.onPanel = ::openNetworks
         session.bluetooth.onPanel = ::openBluetooth
+        session.onStoreOpened = ::openStore
         applyDisplayRefreshRate()
         updateFpsHud()
         show(session.state)
@@ -210,6 +212,16 @@ class MainActivity : Activity() {
         if (!resumed || session.state != Session.State.Running || settingsBarred()) return false
         return listOfNotNull(BluetoothAdapter.ACTION_REQUEST_ENABLE.takeIf { on }, Settings.ACTION_BLUETOOTH_SETTINGS)
             .any { runCatching { startActivity(Intent(it)) }.isSuccess }
+    }
+
+    /** When the screen was last touched. */
+    private var touched = 0L
+
+    /** Only if the user has just done something: a task of the Store's own must not bring the page. */
+    private fun openStore() {
+        if (!resumed || !session.windows.ownStore || !session.shown || SystemClock.uptimeMillis() - touched > 20_000) return
+        startActivity(Intent(this, StoreActivity::class.java).putExtra(StoreActivity.FROM_WINDOWS, true))
+        atOnce()
     }
 
     override fun onPause() {
@@ -427,6 +439,7 @@ class MainActivity : Activity() {
             session.wifi.onAsk = {}
             session.wifi.onPanel = { false }
             session.bluetooth.onPanel = { false }
+            session.onStoreOpened = {}
             session.onNewFrame = { _, _ -> }
         }
         screen.release()

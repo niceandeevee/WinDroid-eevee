@@ -7,6 +7,9 @@ State of 0.8.0. "Tested" means virtual machines with Android 12 and 16 unless a 
 - **Online services of Microsoft** that have been shut down for this Windows (including Microsoft Store downloads and sign-in;
   all 28 preinstalled Store apps open locally, and Word, Excel, and PowerPoint create and edit local documents offline as of 0.7.6,
   while OneNote and features requiring retired online endpoints still ask for sign-in and will not connect).
+- **The Store page of WinDroid** that opens instead of Microsoft's has not been tried on a phone, nor have the apps in it, except for an older version of appLauncher. It shows
+  each app's newest release for this phone, or says that there is none. It cannot start an app: that is in Windows' list of apps then. GitHub answers 60
+  questions an hour for each internet address. If you want to see Microsoft's Store as it is, turn the page off in Settings > Files & Windows Apps.
 - **Phones with memory pages of 16 KB.** Windows' programs are made for pages of 4 KB.
 - **NFC**: not a goal.
 - **Bluetooth** (Settings > System > *Show Bluetooth in Windows*, off at first) has not been tried on a phone. It only shows the devices that Android is paired with and

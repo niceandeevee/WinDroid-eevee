@@ -17,7 +17,9 @@
 #include "../spawn.hpp"
 #include "../thread.hpp"
 #include "alpc.hpp"
+#include "job.hpp"
 #include "protection.hpp"
+#include "store.hpp"
 
 namespace pn {
 
@@ -25,10 +27,7 @@ namespace {
 
 constexpr u32 JOB_MSG_ACTIVE_PROCESS_LIMIT = 3;
 constexpr u32 kLimitActiveProcess = 0x8;
-constexpr u32 kCpuRateEnabled = 1, kCpuRateWeight = 2, kCpuRateHardCap = 4, kCpuRateMinMax = 0x10;
-// What Windows gives the app in front, or one that works for it: 90 % of the processors (SoftCapHigh, of the policies below
-// SYSTEM\ResourcePolicyStore). The next moment it is 1 % or a weight, and then the app is suspended.
-constexpr u64 kCpuRateInFront = 9000ull << 32 | kCpuRateEnabled;
+constexpr u32 kCpuRateWeight = 2, kCpuRateHardCap = 4, kCpuRateMinMax = 0x10;
 
 // JOBOBJECTINFOCLASS
 enum Class : u32 {
@@ -186,6 +185,7 @@ NTSYS(NtAssignProcessToJobObject) {
     if (!o) return s;
     if (s = handle_rights(c.arg(1), PROCESS_SET_QUOTA | PROCESS_TERMINATE); !nt_success(s)) return s;
     std::vector<i32> stops;
+    bool store;
     {
     ke::Guard g;
     ke::Cell* p = cell_of(c.arg(1));
@@ -200,7 +200,9 @@ NTSYS(NtAssignProcessToJobObject) {
     }
     ke::join(p, job);
     if (ke::frozen(p)) stops.push_back(p->host_pid);
+    store = store_comes(job);
     }
+    if (store) store_opened();
     tell_members(stops);
     return st::SUCCESS;
 }
@@ -249,6 +251,7 @@ NTSYS(NtSetInformationJobObject) {
     if (!o) return s;
     ke::Job* job = o->cell->job;
     std::vector<i32> stops;
+    bool store = false;
     {
         ke::Guard g;
         switch (cls) {
@@ -284,6 +287,7 @@ NTSYS(NtSetInformationJobObject) {
                 if (!(flags & kCpuRateEnabled) && !(job->cpu_rate & kCpuRateEnabled)) return st::INVALID_PARAMETER;
                 if (job->cpu_rate == kCpuRateInFront) job->front_until = win32k::now_ms();
                 job->cpu_rate = flags & kCpuRateEnabled ? *gp<u64>(in) : 0;
+                store = store_comes(job);
                 break;
             }
             case CompletionFilter:
@@ -327,6 +331,7 @@ NTSYS(NtSetInformationJobObject) {
             case ClearEvent: case IoRate: break;  // the job is never signaled; Linux shares out the disk
         }
     }
+    if (store) store_opened();
     tell_members(stops);
     return st::SUCCESS;
 }

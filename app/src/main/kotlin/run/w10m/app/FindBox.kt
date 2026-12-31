@@ -20,12 +20,12 @@ import android.widget.ImageView
 
 /** "Find a setting": the box of Windows' settings. [changed] hears every letter, [asked] when Enter is pressed. */
 @SuppressLint("ViewConstructor")
-class FindBox(context: Context, private val look: Look, changed: (String) -> Unit, asked: (String) -> Unit) : FrameLayout(context) {
+class FindBox(context: Context, private val look: Look, hint: Int, changed: (String) -> Unit, asked: (String) -> Unit) : FrameLayout(context) {
     private val keyboard = context.getSystemService(InputMethodManager::class.java)
 
     private val input = EditText(context).apply {
         val like = look.text()
-        setHint(R.string.settings_find)
+        setHint(hint)
         setHintTextColor(0xFF999999.toInt())
         setTextColor(Color.BLACK)
         setTextSize(TypedValue.COMPLEX_UNIT_PX, like.textSize)

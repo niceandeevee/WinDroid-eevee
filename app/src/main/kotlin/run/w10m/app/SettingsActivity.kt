@@ -351,7 +351,7 @@ class SettingsActivity : Activity() {
         setBackgroundColor(look.chrome)
         isClickable = true
         addView(header(Page.LIST))
-        find = FindBox(context, look, ::suggest) { go(Page.FOUND, it) }
+        find = FindBox(context, look, R.string.settings_find, ::suggest) { go(Page.FOUND, it) }
         addView(find, look.full(8).apply {
             marginStart = epx(12)
             marginEnd = epx(12)
@@ -394,7 +394,7 @@ class SettingsActivity : Activity() {
             setBackgroundColor(look.chrome)
             resultsTitle = header(Page.FOUND)
             addView(resultsTitle)
-            findAgain = FindBox(context, look, ::showFound, ::showFound)
+            findAgain = FindBox(context, look, R.string.settings_find, ::showFound, ::showFound)
             addView(findAgain, look.full(8).apply {
                 marginStart = epx(12)
                 marginEnd = epx(12)
@@ -821,6 +821,10 @@ class SettingsActivity : Activity() {
             addView(look.text(13f, look.soft).apply { setText(R.string.installer_settings_subtitle) }, look.full(10))
             command(R.string.installer_title, 12) { open(InstallActivity::class.java) }
 
+            heading(R.string.store)
+            toggle(R.string.store_instead, R.string.store_instead_about, session.windows.ownStore) { session.windows.ownStore = it }
+            command(R.string.store_open, 12) { open(StoreActivity::class.java) }
+
             heading(R.string.portal_title)
             addView(portalToggle, look.own(8))
             addView(portalStatus, look.full(6))
@@ -976,10 +980,6 @@ class SettingsActivity : Activity() {
     }
 
     // ── How it is ───────────────────────────────────────────────────────────
-
-    private fun View.showIf(yes: Boolean) {
-        visibility = if (yes) View.VISIBLE else View.GONE
-    }
 
     /** What the list says of a page; [news] is in the accent's colour. */
     private fun tell(of: Page, what: String, news: Boolean = false) = about.getValue(of).run {
@@ -1392,3 +1392,7 @@ internal fun Activity.settingsBarred(): Boolean {
  */
 @Suppress("DEPRECATION") // what is new is only for a page as a whole, not for one that is being started
 internal fun Activity.atOnce() = overridePendingTransition(0, 0)
+
+internal fun View.showIf(yes: Boolean) {
+    visibility = if (yes) View.VISIBLE else View.GONE
+}

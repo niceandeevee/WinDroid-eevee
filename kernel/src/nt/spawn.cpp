@@ -23,6 +23,7 @@
 #include "condrv.hpp"
 #include "protection.hpp"
 #include "security.hpp"
+#include "store.hpp"
 #include "token.hpp"
 
 namespace pn {
@@ -419,6 +420,7 @@ NTSYS(NtCreateUserProcess) {
     Token its;
     its.process = proc;
     secure(its, 0, true, user);
+    bool store = false;
     if (proc->cell) {
         ke::Guard g;
         ke::Job* mine = process().cell->job;
@@ -426,7 +428,9 @@ NTSYS(NtCreateUserProcess) {
         if (mine && !breaks_away) ke::join(proc->cell, mine);
         for (auto& o : jobs)
             if (!ke::in_job(proc->cell, o->cell->job)) ke::join(proc->cell, o->cell->job);
+        for (auto& o : jobs) store |= store_comes(o->cell->job);
     }
+    if (store) store_opened();
 
     *gp<u64>(c.arg(0)) = handles().insert(proc, paccess);
     *gp<u64>(c.arg(1)) = handles().insert(th, taccess);

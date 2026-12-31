@@ -441,3 +441,42 @@ the debugging drive, Windows did not go to Start but showed "Choose settings", s
 
 Without the variable, the phone user's own ordinary programs (not in an app container) can still change C:\Programs\W10M, with
 only a log line [measured]. With `POCKETNT_FILES=on` that is refused, too (3.1).
+
+## 8. A page in place of Microsoft's Store (2026-12-31)
+
+Microsoft's servers have nothing for Windows 10 Mobile any more, and nobody else can answer in their place: Windows checks who signed the answers. So Windows'
+Store stays as it is, and when the user opens it, the app puts a page of its own over it. The tile, the list of apps and links to the Store need no
+change for that.
+
+**How the app knows** (`kernel/src/nt/store.cpp`). Windows gives the job of the app in front 90 % of the processors and takes that away when it leaves (02-kernel.md). When
+a job gets this share, or a process while it has it, and a process of a package whose name begins with `Microsoft.WindowsStore_` is in it, the kernel says `s store`. It says
+so once until the job loses the share. A new process alone would not do: the Store may be only suspended, and it may start for a
+task that nobody sees. The app opens the page only while it shows Windows and the screen was touched in the last 20 seconds. 1.5 seconds later it presses Windows' Start key, so that the
+Store is suspended and its error is not what the user comes back to. *The name of the package and the 1.5 seconds are guesses.*
+
+**The look** (`StoreActivity.kt`) follows pictures of the Store of 2016 and 2017 on a phone, measured there: the header of 48 units, the banner of 203, the
+cards of 88 × 148, the menu of 224. Different on purpose: no stars, as nobody gave any; a colour and a letter in place of the makers' signs; and the menu's foot, where the account
+was, says whose Store it is.
+
+**What is in it** (`res/raw/store.json`). 19 apps under free licences. VLC is a fixed file with its checksum. For the others the phone asks GitHub for the project's releases when
+the app's page is opened, and takes the newest one that has a file for a phone (`StoreChoice`): for ARM, or for every processor. It believes nothing about it: the checksum that GitHub
+gives, if any, the processor, the least version of Windows and the frameworks are looked at before Windows gets it. Left out: apps without a licence, clients that a service forbids, tools that
+change the system, other stores, and Rhenium, which ended by itself in 04-arm32.md.
+
+**Frameworks.** Most makers leave out what the Store used to add: .NET Native, the C++ runtime, WinUI. 21 of them are in the list, each with its checksum. Most lie in packages of 40 to
+90 MB on Microsoft's NuGet, as deflated files without a second layer: the phone asks for just that part of the package (`Range`) and unpacks it while it comes. The two of the C++
+runtime for Windows are beside VLC on VideoLAN's server, the one for desktop programs is on Microsoft's. None of it is in the app or in this repository.
+
+**A certificate** that lies in an archive beside the app is not given to Windows: it would be believed in everything from then on, and in developer mode the app installs
+without.
+
+| Tried without Windows, with Android's classes on a PC (Robolectric) | Result |
+|---|---|
+| All 21 frameworks fetched by the app's code from where the list says | Whole, right checksum, name and processor |
+| VLC | 3.3 seconds until everything was ready for Windows: the app and the four frameworks that it needs |
+| The pages, dark and light | Drawn and looked at; the menu, the search and Back lead where they should |
+| The choice among files, archives with folders, a name that leads out of the folder | As intended |
+| `store.cpp` with a job and processes made up for it | Told once each time the Store comes to the front, not for tasks in the background or other apps |
+
+**Not tried**: everything that needs Windows or a phone, so that the page comes at all, that the apps install, and that they work. The names of the files in the 18 projects' releases have not
+been looked at, so for some the page may say that there is nothing for this phone.

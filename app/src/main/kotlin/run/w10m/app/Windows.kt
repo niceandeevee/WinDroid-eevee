@@ -100,6 +100,11 @@ class Windows(private val context: Context) {
     @Volatile var bluetoothRuns = false
         private set
 
+    /** Whether [StoreActivity] comes when the user opens Microsoft's Store. */
+    var ownStore: Boolean
+        get() = choices.getBoolean("ownStore", true)
+        set(on) = choices.edit().putBoolean("ownStore", on).apply()
+
     /** Whether to pass `-v` verbose logging to the kernel (off by default to reduce I/O overhead). */
     var verboseLog: Boolean
         get() = choices.getBoolean("verbose_log", false)

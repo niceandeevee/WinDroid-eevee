@@ -486,6 +486,7 @@ is not put into the image for now. For details see research/09-camera.md.
 
 ## 6. Clear limits
 - Mobile networks and NFC are not goals. Calls and SMS are since 2026-12-31 (research/02-kernel.md, section 29), and of Bluetooth the switch and the paired devices (section 30). Camera and Wi-Fi are goals since 2026-12-27 (3.12, 3.13).
+- Microsoft's Store cannot be brought back; a page of the app takes its place (research/11-apps.md, section 8).
 - Functions that need Microsoft's online services (downloads from the Store, signing in to accounts, Maps, Cortana's online
   search) may be unusable because the services have stopped.
 - DRM and licence checks are not bypassed (3.7b).

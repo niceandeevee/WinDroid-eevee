@@ -23,7 +23,7 @@ import java.util.zip.ZipFile
  */
 object AppInstaller {
     private const val TAG = "W10M.Install"
-    private const val OS_VERSION = "10.0.15254.0"
+    const val OS_VERSION = "10.0.15254.0"
 
     enum class Format(val label: String) {
         APPX("APPX"),
@@ -161,7 +161,7 @@ object AppInstaller {
                 isSigned = zf.getEntry("AppxSignature.p7x") != null
                 val entry = zf.entries().asSequence().firstOrNull { it.name.equals("AppxManifest.xml", ignoreCase = true) }
                 if (entry != null) {
-                    val xml = zf.getInputStream(entry).bufferedReader().use { it.readText() }
+                    val xml = zf.getInputStream(entry).bufferedReader().use { it.readText() }.removePrefix("\uFEFF")
                     val parsed = parseAppxManifest(xml)
                     if (parsed.displayName.isNotBlank() && !parsed.displayName.startsWith("ms-resource:")) {
                         displayName = parsed.displayName
@@ -233,7 +233,7 @@ object AppInstaller {
                     it.name.replace('\\', '/').equals("AppxMetadata/AppxBundleManifest.xml", ignoreCase = true)
                 }
                 if (entry != null) {
-                    val xml = zf.getInputStream(entry).bufferedReader().use { it.readText() }
+                    val xml = zf.getInputStream(entry).bufferedReader().use { it.readText() }.removePrefix("\uFEFF")
                     val p = Xml.newPullParser()
                     p.setInput(StringReader(xml))
                     while (p.eventType != XmlPullParser.END_DOCUMENT) {
@@ -307,7 +307,7 @@ object AppInstaller {
                     it.name.equals("WMAppManifest.xml", ignoreCase = true)
                 }
                 if (wm != null) {
-                    val xml = zf.getInputStream(wm).bufferedReader().use { it.readText() }
+                    val xml = zf.getInputStream(wm).bufferedReader().use { it.readText() }.removePrefix("\uFEFF")
                     val p = Xml.newPullParser()
                     p.setInput(StringReader(xml))
                     while (p.eventType != XmlPullParser.END_DOCUMENT) {
@@ -394,7 +394,7 @@ object AppInstaller {
     /**
      * Stages, pre-processes (unpacks / clamps MinVersion / resolves dependencies / extracts ZIP or bundle),
      * writes the `.job` file into `C:\Data\Programs\W10MSideload\Queue\`, and triggers Windows `setup.exe`
-     * if Windows is currently running.
+     * if Windows is currently running. Without [certificates], one that lies in a ZIP archive is not given to Windows.
      */
     fun prepareAndQueue(
         context: Context,
@@ -402,6 +402,7 @@ object AppInstaller {
         mode: Mode = Mode.AUTO,
         extraDeps: List<File> = emptyList(),
         extraCert: File? = null,
+        certificates: Boolean = true,
     ): String {
         val drive = Windows(context).drive
         if (!drive.isDirectory) throw IOException("Windows drive is not unpacked yet")
@@ -426,7 +427,7 @@ object AppInstaller {
             mainFile = extracted.mainPackage
                 ?: throw IOException("No Windows app package (.appx / .msix / .xap) found inside ${sourceFile.name}")
             collectedDeps += extracted.dependencies
-            if (certFile == null) certFile = extracted.cert
+            if (certFile == null && certificates) certFile = extracted.cert
         } else {
             mainFile = copyInto(mainFile, stage)
         }
@@ -660,7 +661,7 @@ object AppInstaller {
             val manifestFile = File(tmp, "AppxManifest.xml").takeIf { it.isFile }
                 ?: tmp.listFiles()?.firstOrNull { it.name.equals("AppxManifest.xml", ignoreCase = true) }
                 ?: throw IOException("AppxManifest.xml missing in ${appx.name}")
-            val originalXml = manifestFile.readText(Charsets.UTF_8)
+            val originalXml = manifestFile.readText(Charsets.UTF_8).removePrefix("\uFEFF")
             val patchedXml = patchManifestForW10M(originalXml)
             if (patchedXml != originalXml) {
                 manifestFile.writeText(patchedXml, Charsets.UTF_8)
@@ -684,7 +685,7 @@ object AppInstaller {
             val manifestEntry = zf.entries().asSequence().firstOrNull {
                 it.name.replace('\\', '/').equals("AppxMetadata/AppxBundleManifest.xml", ignoreCase = true)
             } ?: throw IOException("AppxBundleManifest.xml missing")
-            val xml = zf.getInputStream(manifestEntry).bufferedReader().use { it.readText() }
+            val xml = zf.getInputStream(manifestEntry).bufferedReader().use { it.readText() }.removePrefix("\uFEFF")
             val p = Xml.newPullParser()
             p.setInput(StringReader(xml))
             while (p.eventType != XmlPullParser.END_DOCUMENT) {
@@ -891,7 +892,7 @@ object AppInstaller {
         }
     }
 
-    private fun compareVersions(a: String, b: String): Int {
+    fun compareVersions(a: String, b: String): Int {
         val pa = a.split('.').map { it.toIntOrNull() ?: 0 }
         val pb = b.split('.').map { it.toIntOrNull() ?: 0 }
         for (i in 0 until maxOf(pa.size, pb.size)) {

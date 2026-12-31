@@ -50,6 +50,7 @@ struct Job {
     u64 cpu_rate = 0;                 // JOBOBJECT_CPU_RATE_CONTROL_INFORMATION
     u64 wake_filter = 0, energy_tracking = 0;
     bool frozen = false, background = false, rank_bias = false;
+    bool store = false;    // Microsoft's Store is in it and in front, and the app knows (nt/store.hpp)
     u64 frozen_since = 0;  // now_ms()
     u64 front_until = 0;   // when it was last in front, once it is no more (nt/job.cpp)
     struct {
