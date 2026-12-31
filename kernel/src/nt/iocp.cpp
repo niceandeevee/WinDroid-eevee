@@ -244,7 +244,10 @@ void* async_main(void*) {
         }
         // Wait for any signal change, or for the next timer. Not "changed" ourselves: re-poll at once.
         if (changed) continue;
-        Clock::time_point earliest = Clock::now() + std::chrono::seconds(1);
+        // Whatever poll() looks at wakes this thread when it changes, as it wakes those who wait for it themselves and have no
+        // other way to hear of it. The ten seconds are only a net below that: each process has such a thread, and with one second
+        // they woke the phone's processor some twenty times a second while nothing happened.
+        Clock::time_point earliest = Clock::now() + std::chrono::seconds(10);
         if (Clock::time_point n = next; n.time_since_epoch().count() && n < earliest) earliest = n;
         async_cv().wait_until(lk, earliest);
     }
@@ -361,7 +364,8 @@ NTSTATUS remove_packets(Call& c, IoCompletion& port, u64 out, u32 max, u32* got,
 void post(IoCompletion& port, const Packet& p) {  // wait_mutex() held
     port.queue.push_back(p);
     wake_port(port);
-    if (auto f = port.factory.lock(); f && !f->waiting) kick();
+    // A window hears of its packet from the async thread, too.
+    if (auto f = port.factory.lock(); (f && !f->waiting) || (port.window && !port.told)) kick();
 }
 
 }  // namespace
@@ -746,6 +750,7 @@ NTSYS(NtSetInformationWorkerFactory) {
             break;
         case 5:  // WorkerFactoryThreadMaximum
             f->maximum = std::max<u32>(v, 1);
+            kick();  // work may have waited for this
             break;
         case 10:  // WorkerFactoryStackInformation {reserve, commit}
             if (c.arg32(3) != 16) return st::INFO_LENGTH_MISMATCH;

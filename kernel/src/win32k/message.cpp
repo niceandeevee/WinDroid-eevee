@@ -1,6 +1,7 @@
 // Messages: sending, thread queues, input and activation, timers, GetMessage.
 #include <algorithm>
 #include <cstring>
+#include <optional>
 
 #include "../boot.hpp"
 #include "../log.hpp"
@@ -947,7 +948,9 @@ NTSYS(NtUserMsgWaitForMultipleObjectsEx) {
     if (n > 63) return 0xFFFFFFFF;
     const u64* hs = c.arg(1) ? gp<u64>(c.arg(1)) : nullptr;
     u64 end = ms == 0xFFFFFFFF ? ~0ull : now_ms() + ms;
-    ObjectWakeup listen(&q.ev.seq);
+    // Only a wait for objects has to hear of every object that is signalled. Without any it is GetMessage's wait, which does not either.
+    std::optional<ObjectWakeup> listen;
+    if (n) listen.emplace(&q.ev.seq);
     for (;;) {
         u32 seen = q.ev.seq.load();
         receive_sent(c, q);

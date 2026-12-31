@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 namespace pn {
 
@@ -230,5 +231,19 @@ std::u16string read_ustr(u64 unicode_string_ptr);
 std::string narrow(const std::u16string& s);
 std::u16string widen(const std::string& s);
 std::u16string upcase(std::u16string s);
+// Names of the registry are compared by the thousands when a process starts. These say the same as comparing what upcase()
+// gives for both, without making those strings.
+constexpr char16_t upcase(char16_t c) { return c >= u'a' && c <= u'z' ? static_cast<char16_t>(c - 32) : c; }
+constexpr bool upcase_less(std::u16string_view a, std::u16string_view b) {
+    for (size_t i = 0; i < a.size() && i < b.size(); ++i)
+        if (const char16_t x = upcase(a[i]), y = upcase(b[i]); x != y) return x < y;
+    return a.size() < b.size();
+}
+constexpr bool upcase_equal(std::u16string_view a, std::u16string_view b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (upcase(a[i]) != upcase(b[i])) return false;
+    return true;
+}
 
 }  // namespace pn

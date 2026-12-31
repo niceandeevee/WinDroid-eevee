@@ -516,15 +516,19 @@ static void install_inherited(const BootSpec& spec) {
     bind_syscalls(nb, "ntdll.dll");
     csr_init();
     if (!spec.child) files_init(g_config.phone_boot);
-    // The folders of the user's profile. Programs expect the shell to have made them.
+    // The folders of the user's profile. Programs expect the shell to have made them. The first process of the session makes them,
+    // before there is any other; the others only look whether the profile is still there (the last of the folders below), as
+    // making all of them takes some hundred system calls.
     std::u16string home = u"\\" + widen(owner().home);
     std::replace(home.begin(), home.end(), u'/', u'\\');
-    for (const char16_t* d : {u"Desktop", u"Documents", u"Downloads", u"Pictures", u"Music", u"Videos", u"Favorites", u"Links",
-                              u"Saved Games", u"Searches", u"Contacts", u"AppData\\Local\\Temp", u"AppData\\LocalLow",
-                              u"AppData\\Roaming\\Microsoft\\Windows\\Recent", u"AppData\\Roaming\\Microsoft\\Windows\\SendTo",
-                              u"AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs",
-                              u"AppData\\Local\\Microsoft\\Windows\\INetCache"})
-        make_folder_on_c(home + u"\\" + d);
+    const char16_t* const last = u"AppData\\Local\\Microsoft\\Windows\\INetCache";
+    if (!spec.child || access(path_on_c(home + u"\\" + last).c_str(), F_OK) != 0) {
+        for (const char16_t* d : {u"Desktop", u"Documents", u"Downloads", u"Pictures", u"Music", u"Videos", u"Favorites", u"Links",
+                                  u"Saved Games", u"Searches", u"Contacts", u"AppData\\Local\\Temp", u"AppData\\LocalLow",
+                                  u"AppData\\Roaming\\Microsoft\\Windows\\Recent", u"AppData\\Roaming\\Microsoft\\Windows\\SendTo",
+                                  u"AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs", last})
+            make_folder_on_c(home + u"\\" + d);
+    }
     registry_init(fs_root());
     if (g_config.phone_boot && !spec.child) wow::share_registry();  // as smss.exe does before anything runs
     setup_suites();

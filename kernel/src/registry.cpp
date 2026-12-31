@@ -207,7 +207,7 @@ int g_journal = -1;
 std::string g_set_up;  // see drive_is_set_up()
 bool g_replaying = false;
 
-bool name_less(const std::shared_ptr<RegNode>& a, const std::u16string& upname) { return upcase(a->name) < upname; }
+bool name_less(const std::shared_ptr<RegNode>& a, const std::u16string& upname) { return upcase_less(a->name, upname); }
 
 void insert_kid(RegNode& parent, std::shared_ptr<RegNode> kid) {
     kid->parent = &parent;
@@ -558,7 +558,7 @@ void change(RegNode& n) {
         if (const u32 below = in_index<index::Key>(k.kids)[i].below) {
             const std::u16string up = index_text(below);
             auto it = std::lower_bound(n.kids.begin(), n.kids.end(), up, name_less);
-            if (it != n.kids.end() && upcase((*it)->name) == up) kids[i] = *it;
+            if (it != n.kids.end() && upcase_equal((*it)->name, up)) kids[i] = *it;
         }
     if (k.no_kid_count) {
         std::set<std::u16string> gone;
@@ -822,8 +822,9 @@ static void load_from_hive(RegNode& n) {
             kid->parent = &n;
             n.kids.push_back(std::move(kid));
         }
-        std::sort(n.kids.begin(), n.kids.end(),
-                  [](const auto& a, const auto& b) { return upcase(a->name) < upcase(b->name); });
+        // Windows keeps them sorted in the hive already; what it sorts differently from us is rare.
+        const auto before = [](const auto& a, const auto& b) { return upcase_less(a->name, b->name); };
+        if (!std::is_sorted(n.kids.begin(), n.kids.end(), before)) std::sort(n.kids.begin(), n.kids.end(), before);
     }
     // Values.
     u32 vcount = rd<u32>(p, nk::ValueCount);
@@ -873,7 +874,7 @@ RegNode* reg_child(RegNode& n, const std::u16string& name) {
         return cur;
     }
     auto it = std::lower_bound(n.kids.begin(), n.kids.end(), up, name_less);
-    if (it != n.kids.end() && upcase((*it)->name) == up) return it->get();
+    if (it != n.kids.end() && upcase_equal((*it)->name, up)) return it->get();
     return nullptr;
 }
 
@@ -1539,9 +1540,8 @@ NTSTATUS reg_rename(RegNode& n, const std::u16string& name) {
 
 const RegValue* reg_value(RegNode& n, const std::u16string& name) {
     reg_load(n);
-    std::u16string up = upcase(name);
     for (auto& v : n.values)
-        if (upcase(v.name) == up) return &v;
+        if (upcase_equal(v.name, name)) return &v;
     return nullptr;
 }
 

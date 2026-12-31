@@ -2241,3 +2241,22 @@ AudioSes, MobileUI, PlatformInterop, UIXAvatar.
 - Test `haptics`: the answers of the device to a 64-bit and a 32-bit program, the values for the shell, and what a display is told
   of vibrations of several lengths, of two programs at once, of a handle that is closed and a process that is killed.
   The virtual machines have no motor: what it feels like can only be tried on a phone.
+
+## 28. Small costs that every program pays (since the version after 0.8.0)
+
+None of these was measured on a phone. What was measured, was measured with the same functions in a program of its own on a PC.
+
+- **Names in the registry** are compared without regard to case. `upcase` made a new string for each of the two names, at every comparison.
+  `upcase_less` and `upcase_equal` (nt.hpp) compare them in place. Windows' hives are sorted the way we sort, so a key's children are
+  only looked over and not sorted again. 8000 names in order: 25.9 ms before, 0.15 ms now; the two ways gave the same answer for
+  3,000,000 pairs of random names [measured, PC].
+- **The folders of the user's profile** were made by every process when it started, which is some hundred system calls that change nothing.
+  Now the first process of a session makes them; any other only looks whether the last of them is there (boot.cpp).
+- **`GetMessage` without objects**: every wait for messages asked to be woken by any object of any program that is signalled. It asks for that only
+  when it waits for objects, too (`NtUserMsgWaitForMultipleObjectsEx`).
+- **The async thread** (nt/iocp.cpp), one in every process, looked once a second whether something had happened that nobody told it of. With some
+  twenty processes the phone's processor was woken some twenty times a second while nothing happened. Everything it looks at wakes it by itself [read in
+  the code]; two places did not and do now: a packet for a port that belongs to a window, and a thread pool whose highest number of
+  threads is raised. The look without a reason stays as a net, every 10 seconds.
+- **32-bit programs that end** wait for the translated code to be written to disk. Now for 1.5 seconds at most (`kSaveAtExitMs`, wow/aot.cpp). A file
+  that was begun is finished; what is left is translated and saved another time.

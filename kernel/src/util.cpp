@@ -183,9 +183,7 @@ std::u16string widen(const std::string& s) {
 }
 
 std::u16string upcase(std::u16string s) {
-    for (auto& c : s) {
-        if (c >= u'a' && c <= u'z') c = static_cast<char16_t>(c - 32);
-    }
+    for (auto& c : s) c = upcase(c);
     return s;
 }
 

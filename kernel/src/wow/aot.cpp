@@ -195,6 +195,13 @@ std::condition_variable g_save_cv;
 std::vector<Dynarmic::A32::AotBlock> g_pending;
 bool g_saver_started = false;
 bool g_flush_now = false;
+// When a program ends it is over with saving at this time (steady clock, ms; 0: no end), so that it does not hang about for it.
+std::atomic<int64_t> g_save_until{0};
+constexpr int64_t kSaveAtExitMs = 1500;
+
+int64_t steady_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 bool g_flushing = false;
 
 std::string module_stem(const std::string& host_path) {
@@ -595,6 +602,8 @@ void persist_batch(std::vector<Dynarmic::A32::AotBlock>&& batch) {
         }
     }
     for (auto& [idx, list] : by_mod) {
+        // What is not saved now is translated and saved another time. Never in the middle of a file, which would leave new.* behind.
+        if (const int64_t until = g_save_until.load(); until && steady_ms() > until) break;
         AotModule* m = g_module_slots[idx];
         // Skip runtime rewrites for large pre-compiled .aot files (> 4 MiB) or relocated modules whose canonical
         // fixed-base .aot file already exists on disk (prevents clobbering fixed-base caches).
@@ -800,6 +809,7 @@ void aot_submit_blocks(std::vector<Dynarmic::A32::AotBlock>&& blocks) {
 
 void aot_flush() {
     if (!aot_enabled()) return;
+    g_save_until = steady_ms() + kSaveAtExitMs;
     std::unique_lock lk(g_save_mu);
     if (!g_saver_started) {
         std::vector<Dynarmic::A32::AotBlock> batch;
